@@ -1,59 +1,73 @@
-# CPG-RL for Quadrupedal Locomotion, with Exteroception and Postural Adaptation
+# DM2-CPG-RL: Decentralized Modular CPG-Driven Quadrupedal Locomotion
 
-Supporting code and files for ["Synergy of Postural Adaptation and Exteroception for Robust CPG-Driven Quadrupedal Locomotion"](https://doi.org/10.1038/s41598-026-55491-z).
+Official implementation of **DM2-CPG-RL**, a decentralized modular Central Pattern Generator (CPG) and Reinforcement Learning framework for quadrupedal locomotion in NVIDIA Isaac Lab.
 
+## Overview
 
-## Links
-
-- Trained models evaluated in the paper are available [here](https://drive.google.com/file/d/1DhYE_RvU2ClxBJzo0IdZwbjsDN6mu0fX/view?usp=sharing).
-- Source data for reproducing the figures and tables depicted in the paper are available [here](https://drive.google.com/file/d/16_xPgjz9dNGrugBWv9cfmxOzfvYlMGcD/view?usp=sharing).
-
+This repository provides the training and evaluation pipelines for comparing **Centralized CPG-RL** and **Decentralized DM2-CPG-RL** on the Unitree A1 quadruped robot across:
+- **Flat-Terrain Coupling-Strength Sweep**: Evaluating inter-oscillator coupling strengths ($K \in \{1, 2, 4\}$ and default baseline settings) across multiple training seeds (seed 42, 43, 44).
+- **Zero-Shot Rough-Terrain Generalization**: Direct transfer of flat-trained policies ($K=1$) to unseen **Mild**, **Moderate**, and **Rough** random terrains across paired evaluation seeds (seed 100, 101, 102).
+- **Gait Kinematics & Contact Analysis**: Automated extraction of stepping frequency, duty factor, foot clearance, and step length.
 
 ---
 
-## Dependencies
-- IsaacSim v4.5.0
-- Isaac Lab v2.1.0
-
-
 ## Installation
 
-- Install Isaac Lab by following the installation guide in the [official documentations](https://isaac-sim.github.io/IsaacLab/main/index.html). We recommend using the conda installation as it simplifies calling Python scripts from the terminal.
-- Clone this repository separately from the Isaac Lab installation.
-- Using a python interpreter that has Isaac Lab installed, install the library
+1. Install **Isaac Sim 4.2.0** and **Isaac Lab v1.2.0** following the official Isaac Lab documentation.
+2. Install this package and the customized rsl_rl library in editable mode:
+
 ```bash
-python -m pip install -e exts/cpg
+conda activate isaaclab
+cd dm2-cpg-rl
+pip install -e exts/cpg
+pip install -e rsl_rl
 ```
 
+---
 
-## Using this code
+## Training
 
-You can check the list of available environments in `exts/cpg/cpg/tasks/cpg/__init__.py`.
+### 1. Decentralized DM2-CPG-RL (Flat & Coupling Sweep)
+```bash
+# Default configuration
+python scripts/rsl_rl/train.py --task DM2-CPG-Flat-Unitree-A1-v0 --num_envs 4096 --headless --seed 42
 
-To train the CPG policy, invoke:
+# Coupling strength sweep (K1, K2, K4)
+for K in K1 K2 K4; do
+  python scripts/rsl_rl/train.py --task DM2-CPG-Flat-Unitree-A1-${K}-v0 --num_envs 4096 --headless --run_name dm2_${K}_seed42 --seed 42
+done
 ```
-python scripts/rsl_rl/train.py --task CPG-Rough-Unitree-A1-v0 --num_envs <int num_envs> --headless --run_name <string run_name> --seed <int seed>
+
+### 2. Centralized CPG-RL Baseline
+```bash
+# Default configuration
+python scripts/rsl_rl/train.py --task CPG-Flat-Unitree-A1-v0 --num_envs 4096 --headless --seed 42
+
+# Coupling strength sweep (K1, K2, K4)
+for K in K1 K2 K4; do
+  python scripts/rsl_rl/train.py --task CPG-Flat-Unitree-A1-${K}-v0 --num_envs 4096 --headless --run_name cpg_${K}_seed42 --seed 42
+done
 ```
-You can then play the policy using the `play.py` script and the corresponding play environment.
 
-To enable exteroception and postural reflex, you can modify `enable_exteroception` and `enable_reflex_network` in `exts/cpg/cpg/tasks/cpg/cpg_env_cfg.py`.
+---
 
-You can also evaluate the policy's performance using the `eval.py` script, which will record logs and calculate performance metrics. 
-See `run_evals.sh` for example on how to use the script.
-The recorded logs can be processed using scripts in `scripts/eval`.
+## Evaluation
 
-
-## Citing this work
-
+### 1. Flat-Terrain Evaluation ($K \in \{1, 2, 4\}$)
+```bash
+python scripts/rsl_rl/eval.py --task DM2-CPG-Flat-Unitree-A1-K1-Eval-v0 --load_run <run_folder> --eval_name flat_K1 --save_eval_logs --num_envs 1024 --headless
 ```
-@article{kurniawanSynergyPosturalAdaptation2026,
-  title = {Synergy of Postural Adaptation and Exteroception for Robust {CPG}-Driven Quadrupedal Locomotion},
-  author = {Kurniawan, Irfan Tito and Zhu, Wei and Owaki, Dai and Hayashibe, Mitsuhiro},
-  year = 2026,
-  journal = {Scientific Reports},
-  volume = {16},
-  number = {1},
-  pages = {26406},
-  doi = {10.1038/s41598-026-55491-z},
-}
+
+### 2. Zero-Shot Rough-Terrain Generalization (Mild, Moderate, Rough)
+```bash
+for SEED in 100 101 102; do
+  for LEVEL in Mild Moderate; do
+    python scripts/rsl_rl/eval.py --task DM2-CPG-Rough-Unitree-A1-K1-Eval-${LEVEL}-v0 --load_run <run_folder> --eval_name zeroshot_${LEVEL}_seed${SEED} --eval_seed ${SEED} --save_eval_logs --num_envs 1024 --headless
+  done
+  python scripts/rsl_rl/eval.py --task DM2-CPG-Rough-Unitree-A1-K1-Eval-v0 --load_run <run_folder> --eval_name zeroshot_rough_seed${SEED} --eval_seed ${SEED} --save_eval_logs --num_envs 1024 --headless
+done
 ```
+
+### 3. Aggregating Multi-Seed Results & Gait Metrics
+- Run `python summarize_all.py` to generate the multi-seed aggregated table (`summary_all_results.csv`).
+- Run `scripts/eval/gait_contact_pattern.py` and `scripts/eval/gait_cycle_pos.py` to generate `gait_contact_summary.csv` and `gait_cycle_summary.csv`.
