@@ -32,3 +32,12 @@ _isaac_sim*
 _repo
 _build
 .lastformat
+
+# Ignore training/eval logs and large binary artifacts
+logs/
+*.log
+*.npy
+*.pt
+*.onnx
+*.tar.gz
+results_export/

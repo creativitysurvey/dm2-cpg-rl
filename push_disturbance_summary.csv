@@ -1,0 +1,5 @@
+Model_Run,Push_Scenario,Success_Rate,Recovery_Time_Mean,Recovery_Time_Std,Joint_Excess_Mean,Joint_Excess_Std,Roll_Excess_Mean,Roll_Excess_Std
+cpg_rough_seed42,push_discrete,37.6953,5.0346,5.0228,12.4698,14.9245,0.2605,0.2704
+cpg_rough_seed42,push_flat,100.0000,0.3972,0.0445,17.4807,15.1531,0.1910,0.0568
+cpg_stairs_seed42,stairs_push,85.0586,2.1323,1.0416,7.7037,12.8751,0.1076,0.1142
+direct_benchmark_seed42,push_discrete,72.2656,0.9335,1.1298,13.2430,12.0582,0.1028,0.0884
