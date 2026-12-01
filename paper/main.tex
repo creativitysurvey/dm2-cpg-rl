@@ -464,6 +464,142 @@ Subtracting the synchronized reference phase $\theta_0$ satisfying $\theta_m - \
 \end{proof}
 
 Proposition~\ref{prop:coupling} predicts a non-monotonic operating optimum in $K$. At $K=0$, isolated legs lack phase-restoring stiffness and drift out of trot coherence under disturbances or knee locking. Intermediate coupling at $K \in \{1, 2\}$ supplies enough stiffness $\kappa_i$ to maintain trunk coherence and reorganize three-legged support while leaving ample local phase headroom $|e_i^*|$ to comply with uneven ground. At stiff coupling $K=4$, the upper bound $\kappa_i \le 24\,\text{rad/s}$ and per-neighbor pull $2K = 8\,\text{rad/s}$ restrict local terrain yielding and transmit stronger phase drag from a locked limb to healthy neighbors.
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Experimental Protocol and Statistical Methodology}
+
+All models are trained and evaluated on the Unitree A1 quadruped in NVIDIA Isaac Lab with PhysX dynamics at 1000 Hz and decimation 10 for a 100 Hz policy loop. Every flat-terrain variant for centralized CPG-RL and DM\textsuperscript{2}-CPG-RL is trained from scratch for 1000 PPO iterations across 4096 parallel environments and 48 rollout steps, totaling 196.61 million transitions per model. Each coupling setting $K \in \{0.0, 1.0, 2.0, 4.0\}$ is trained independently across seeds 42, 43, and 44 to form 24 flat models, complemented by three complex-terrain reference models on seed 42 for 27 models overall. Startup domain randomization spans static friction in $[0.8, 1.2]$, dynamic friction in $[0.6, 1.0]$, added trunk mass in $[-1.0, 3.0]\,\text{kg}$, and link mass scaling in $[0.9, 1.1]$. Complete verified settings appear in Table~\ref{tab:hyperparams}.
+
+\begin{table*}[t]
+\centering
+\caption{Verified Environment, CPG, Architecture, Reward, and PPO Hyperparameters Across All Experiments}
+\label{tab:hyperparams}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Category} & \textbf{Parameter} & \textbf{Value} \\
+\midrule
+\multirow{5}{*}{Simulation \& Control}
+ & Physics / Policy Frequency & 1000 Hz / 100 Hz, decimation 10 \\
+ & Explicit DC Motor PD Gains & $K_p = 100.0$, $K_d = 2.0$ \\
+ & Planar Velocity Commands & $v_x, v_y \in [-0.6, 0.6]$ m/s \\
+ & Startup Domain Randomization & Static fric.\ $[0.8, 1.2]$, dyn.\ $[0.6, 1.0]$, trunk $[-1, 3]$ kg, links $[0.9, 1.1]\times$ \\
+ & Parallel Envs & 4096 training, 1024 evaluation \\
+\midrule
+\multirow{4}{*}{CPG Dynamics}
+ & Amplitude Convergence Factor & $a = 150$ \\
+ & Coupling Sweep & $K \in \{0.0, 1.0, 2.0, 4.0\}$ \\
+ & Target Amplitude / Frequency & $\mu \in [1.0, 2.0]$, $\omega \in [0, 12\pi]$ rad/s, max 6 Hz \\
+ & Stride \& Link Geometry & $L_{\max} = 0.15$ m, $l_{\mathrm{hip}}=0.0838$ m, $l_{\mathrm{thigh}}=l_{\mathrm{calf}}=0.213$ m \\
+\midrule
+\multirow{3}{*}{Policy Architecture}
+ & Centralized CPG-RL Actor / Critic & 80-D $\to$ LSTM-256 $\to$ $[256,128]$ $\to$ 12-D / 1-D, 446\,348 actor params \\
+ & DM\textsuperscript{2}-CPG-RL Shared Leg Actor & 31-D $\to$ 4$\times$LSTM-256 $\to$ $[256,128]$ $\to$ 3-D, 395\,011 actor params \\
+ & DM\textsuperscript{2}-CPG-RL Centralized Critic & 80-D $\to$ LSTM-256 $\to$ $[256,128]$ $\to$ 1-D, training only \\
+\midrule
+\multirow{3}{*}{PPO \& Rewards}
+ & Reward Weights & $w_{xy}=2.0$, $w_\omega=1.0$, $w_z=-2.0$, $w_{\mathrm{ang}}=-0.05$, $w_{\mathrm{pow}}=-0.001$ \\
+ & Rollout / Iterations / Learning Rate & 48 steps, 1000 iterations, 196.61M transitions, $1.0\times 10^{-3}$ adaptive KL 0.01 \\
+ & Discount / GAE / Clip / Entropy & $\gamma=0.99$, $\lambda=0.95$, $\epsilon=0.2$, $c_{\mathrm{ent}}=0.002$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Each evaluation simulates 1024 parallel robots for 30 s and reports mean $\pm$ standard deviation across independent runs for survival rate, Cost of Transport (CoT), mean joint acceleration (JointAcc), base angular velocity magnitude (AngVel), planar velocity MAE (VelMAE), and horizontal foot impact force (FeetForce). Dynamic fault and push runs additionally report post-fault velocity MAE among surviving robots from $t = 5.0\,\text{s}$ onward and recovery time until planar velocity error stays continuously below $0.20\,\text{m/s}$ for 0.5 s. Overall, 323 evaluation campaigns span 24 flat coupling evaluations, 216 paired zero-shot rough-terrain runs, 72 dynamic fault and impulse evaluations, and 11 complex-terrain reference evaluations, alongside 5000-step single-robot inference benchmarks. Statistical significance uses two-sided Welch's $t$-tests, Mann--Whitney $U$ tests, two-way balanced ANOVA across architecture and coupling strength, and small-sample bias-corrected Hedges' $g$.
+
+\subsection{Training Convergence and Flat-Terrain Coupling Sweep}
+
+\textbf{Intermediate coupling accelerates decentralized convergence and optimizes flat-terrain efficiency.} Fig.~\ref{fig:training_curves} compares PPO reward trajectories averaged over three seeds alongside an early-stage zoom over the first 45 million transitions. Enabling Kuramoto coupling at $K \in \{1, 2\}$ consistently raises DM\textsuperscript{2}-CPG-RL learning speed and asymptotic return above uncoupled $K=0$, confirming that explicit phase synchronization mitigates multi-agent non-stationarity under partial observability. Centralized CPG-RL reaches a modestly higher flat-terrain asymptote because its unified 80-dimensional LSTM accesses cross-leg kinematics directly on undisturbed flat ground.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_training_curves.pdf}
+\caption{Measured PPO training curves across 1000 iterations averaged over seeds 42, 43, and 44, with an early-stage zoom over the first 45 million transitions. Explicit Kuramoto coupling at $K \in \{1, 2\}$ accelerates decentralized convergence relative to uncoupled $K=0$.}
+\label{fig:training_curves}
+\end{figure*}
+
+Table~\ref{tab:flat_sweep} summarizes steady-state flat-terrain performance across $K \in \{0, 1, 2, 4\}$. All models achieve 100\% survival, yet coupling sensitivity diverges sharply. Centralized CPG-RL remains largely insensitive to $K$ because cross-leg coordination already resides inside its global LSTM. Conversely, uncoupled DM\textsuperscript{2}-CPG-RL at $K=0$ exhibits elevated angular jitter and tracking drift because legs coordinate solely through trunk tilt. Increasing $K$ lowers DM\textsuperscript{2}-CPG-RL angular velocity monotonically by 29.3\% from $K=0$ to $K=4$, cuts CoT by 8.2\% at $K=1$, and reduces VelMAE by 25.9\% at $K=2$, before over-stiffening at $K=4$ causes both CoT and VelMAE to rebound as predicted by Proposition~\ref{prop:coupling}.
+
+\begin{table*}[t]
+\centering
+\caption{Flat-Terrain Coupling-Strength Sweep Across $K \in \{0, 1, 2, 4\}$ (Mean $\pm$ Std Over $N=3$ Training Seeds, 1024 Eval Envs)}
+\label{tab:flat_sweep}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Method} & $K$ & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{JointAcc (rad/s$^2$)} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{VelMAE (m/s)} $\downarrow$ \\
+\midrule
+CPG-RL & 0 & $100.00 \pm 0.00$ & $\mathbf{0.757 \pm 0.026}$ & $\mathbf{132.68 \pm 5.61}$ & $0.223 \pm 0.033$ & $0.082 \pm 0.005$ \\
+CPG-RL & 1 & $100.00 \pm 0.00$ & $0.841 \pm 0.093$ & $134.18 \pm 13.12$ & $0.238 \pm 0.025$ & $0.082 \pm 0.006$ \\
+CPG-RL & 2 & $100.00 \pm 0.00$ & $0.848 \pm 0.037$ & $139.20 \pm 10.47$ & $\mathbf{0.214 \pm 0.016}$ & $0.087 \pm 0.009$ \\
+CPG-RL & 4 & $100.00 \pm 0.00$ & $0.821 \pm 0.053$ & $134.94 \pm 6.60$ & $0.218 \pm 0.025$ & $\mathbf{0.081 \pm 0.007}$ \\
+\midrule
+DM\textsuperscript{2}-CPG-RL & 0 & $100.00 \pm 0.00$ & $0.963 \pm 0.064$ & $\mathbf{141.58 \pm 10.50}$ & $0.351 \pm 0.025$ & $0.139 \pm 0.017$ \\
+DM\textsuperscript{2}-CPG-RL & 1 & $100.00 \pm 0.00$ & $\mathbf{0.884 \pm 0.070}$ & $145.57 \pm 16.36$ & $0.278 \pm 0.048$ & $0.105 \pm 0.002$ \\
+DM\textsuperscript{2}-CPG-RL & 2 & $100.00 \pm 0.00$ & $0.896 \pm 0.071$ & $150.15 \pm 5.35$ & $0.258 \pm 0.019$ & $\mathbf{0.103 \pm 0.006}$ \\
+DM\textsuperscript{2}-CPG-RL & 4 & $100.00 \pm 0.00$ & $0.960 \pm 0.047$ & $149.48 \pm 3.80$ & $\mathbf{0.248 \pm 0.031}$ & $0.127 \pm 0.024$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Zero-Shot Rough-Terrain Generalization Matrix}
+
+\textbf{Zero-shot transfer confirms the predicted non-monotonic coupling optimum at $K \in \{1, 2\}$.} All 24 flat-trained models are transferred zero-shot to Mild terrain with 1 to 3 cm height noise, Moderate terrain with 1 to 6 cm height noise, and severe Rough terrain across paired terrain seeds 100, 101, and 102, yielding $N=9$ runs per cell and 216 runs total in Table~\ref{tab:zeroshot_matrix} and Fig.~\ref{fig:coupling_tradeoff}.
+
+\begin{table*}[t]
+\centering
+\caption{Full Zero-Shot Rough-Terrain Generalization Matrix Across $K \in \{0, 1, 2, 4\}$ (Mean $\pm$ Std Over $N=9$ Paired Runs Per Cell, 216 Total Runs)}
+\label{tab:zeroshot_matrix}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Terrain} & \textbf{Variant} & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{JointAcc (rad/s$^2$)} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{VelMAE (m/s)} $\downarrow$ & \textbf{FeetForce (N)} $\downarrow$ \\
+\midrule
+\multirow{8}{*}{Mild, 1--3 cm}
+ & CPG-RL, $K=0$ & $100.00 \pm 0.00$ & $\mathbf{0.819 \pm 0.018}$ & $\mathbf{136.20 \pm 3.94}$ & $0.286 \pm 0.023$ & $0.128 \pm 0.005$ & $2.637 \pm 0.014$ \\
+ & CPG-RL, $K=1$ & $98.85 \pm 1.63$ & $0.949 \pm 0.135$ & $137.80 \pm 12.29$ & $0.323 \pm 0.044$ & $0.153 \pm 0.028$ & $\mathbf{2.617 \pm 0.015}$ \\
+ & CPG-RL, $K=2$ & $100.00 \pm 0.00$ & $0.899 \pm 0.027$ & $141.09 \pm 9.07$ & $\mathbf{0.283 \pm 0.010}$ & $0.127 \pm 0.003$ & $\mathbf{2.617 \pm 0.015}$ \\
+ & CPG-RL, $K=4$ & $100.00 \pm 0.00$ & $0.878 \pm 0.041$ & $138.73 \pm 5.29$ & $0.285 \pm 0.026$ & $\mathbf{0.126 \pm 0.007}$ & $2.621 \pm 0.016$ \\
+ \cmidrule(l){2-8}
+ & DM\textsuperscript{2}-CPG-RL, $K=0$ & $100.00 \pm 0.00$ & $1.004 \pm 0.048$ & $\mathbf{143.90 \pm 9.12}$ & $0.408 \pm 0.025$ & $0.184 \pm 0.011$ & $2.655 \pm 0.019$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=1$ & $100.00 \pm 0.00$ & $\mathbf{0.933 \pm 0.055}$ & $147.16 \pm 15.75$ & $0.348 \pm 0.045$ & $0.157 \pm 0.010$ & $2.643 \pm 0.019$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=2$ & $100.00 \pm 0.00$ & $0.948 \pm 0.063$ & $153.50 \pm 4.89$ & $0.341 \pm 0.030$ & $\mathbf{0.153 \pm 0.008}$ & $2.643 \pm 0.016$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=4$ & $100.00 \pm 0.00$ & $1.000 \pm 0.034$ & $151.19 \pm 4.63$ & $\mathbf{0.318 \pm 0.012}$ & $0.162 \pm 0.011$ & $\mathbf{2.628 \pm 0.021}$ \\
+\midrule
+\multirow{8}{*}{Moderate, 1--6 cm}
+ & CPG-RL, $K=0$ & $\mathbf{99.99 \pm 0.03}$ & $\mathbf{1.008 \pm 0.012}$ & $\mathbf{146.33 \pm 2.20}$ & $0.430 \pm 0.032$ & $0.228 \pm 0.008$ & $5.245 \pm 0.010$ \\
+ & CPG-RL, $K=1$ & $96.47 \pm 4.98$ & $1.184 \pm 0.215$ & $148.29 \pm 13.38$ & $0.492 \pm 0.094$ & $0.277 \pm 0.075$ & $\mathbf{5.154 \pm 0.087}$ \\
+ & CPG-RL, $K=2$ & $99.98 \pm 0.04$ & $1.076 \pm 0.018$ & $150.14 \pm 7.22$ & $\mathbf{0.426 \pm 0.005}$ & $\mathbf{0.215 \pm 0.008}$ & $5.210 \pm 0.016$ \\
+ & CPG-RL, $K=4$ & $99.95 \pm 0.07$ & $1.082 \pm 0.005$ & $149.19 \pm 4.25$ & $0.431 \pm 0.024$ & $0.223 \pm 0.007$ & $5.214 \pm 0.022$ \\
+ \cmidrule(l){2-8}
+ & DM\textsuperscript{2}-CPG-RL, $K=0$ & $99.62 \pm 0.26$ & $1.201 \pm 0.063$ & $\mathbf{150.45 \pm 8.54}$ & $0.545 \pm 0.026$ & $0.311 \pm 0.010$ & $5.260 \pm 0.017$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=1$ & $99.25 \pm 1.02$ & $1.143 \pm 0.021$ & $153.99 \pm 13.56$ & $0.506 \pm 0.029$ & $0.273 \pm 0.014$ & $5.237 \pm 0.022$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=2$ & $\mathbf{99.97 \pm 0.05}$ & $\mathbf{1.135 \pm 0.042}$ & $160.33 \pm 4.20$ & $0.508 \pm 0.030$ & $\mathbf{0.264 \pm 0.004}$ & $5.240 \pm 0.010$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=4$ & $98.30 \pm 2.33$ & $1.193 \pm 0.074$ & $158.71 \pm 4.21$ & $\mathbf{0.482 \pm 0.017}$ & $0.268 \pm 0.023$ & $\mathbf{5.225 \pm 0.014}$ \\
+\midrule
+\multirow{8}{*}{Rough, Severe}
+ & CPG-RL, $K=0$ & $3.81 \pm 2.02$ & $\mathbf{4.044 \pm 0.248}$ & $\mathbf{180.63 \pm 1.92}$ & $1.251 \pm 0.043$ & $0.973 \pm 0.049$ & $10.334 \pm 0.536$ \\
+ & CPG-RL, $K=1$ & $4.68 \pm 3.47$ & $4.414 \pm 0.207$ & $192.16 \pm 6.26$ & $1.358 \pm 0.119$ & $1.062 \pm 0.102$ & $\mathbf{10.157 \pm 0.643}$ \\
+ & CPG-RL, $K=2$ & $4.38 \pm 2.33$ & $4.143 \pm 0.184$ & $185.50 \pm 6.19$ & $1.228 \pm 0.046$ & $0.954 \pm 0.027$ & $10.436 \pm 0.564$ \\
+ & CPG-RL, $K=4$ & $\mathbf{6.26 \pm 3.04}$ & $4.517 \pm 0.239$ & $195.14 \pm 3.16$ & $\mathbf{1.192 \pm 0.042}$ & $\mathbf{0.936 \pm 0.032}$ & $10.391 \pm 0.505$ \\
+ \cmidrule(l){2-8}
+ & DM\textsuperscript{2}-CPG-RL, $K=0$ & $2.40 \pm 0.93$ & $4.972 \pm 0.191$ & $\mathbf{182.14 \pm 2.78}$ & $1.317 \pm 0.057$ & $1.148 \pm 0.033$ & $9.884 \pm 0.658$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=1$ & $3.10 \pm 3.50$ & $4.837 \pm 0.282$ & $187.18 \pm 2.00$ & $1.300 \pm 0.117$ & $1.072 \pm 0.051$ & $\mathbf{9.823 \pm 0.674}$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=2$ & $4.26 \pm 3.34$ & $\mathbf{4.674 \pm 0.258}$ & $189.55 \pm 4.40$ & $\mathbf{1.276 \pm 0.055}$ & $\mathbf{1.053 \pm 0.041}$ & $10.015 \pm 0.586$ \\
+ & DM\textsuperscript{2}-CPG-RL, $K=4$ & $\mathbf{4.65 \pm 6.74}$ & $5.361 \pm 0.397$ & $206.00 \pm 8.37$ & $1.396 \pm 0.126$ & $1.115 \pm 0.057$ & $9.874 \pm 0.681$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_coupling_tradeoff.pdf}
+\caption{Coupling-strength trade-off across $K \in \{0, 1, 2, 4\}$ from 24 flat runs and 216 paired zero-shot rough-terrain runs. Intermediate coupling at $K \in \{1, 2\}$ jointly optimizes energetic efficiency, tracking error, and moderate-terrain survival for DM\textsuperscript{2}-CPG-RL while suppressing body jitter.}
+\label{fig:coupling_tradeoff}
+\end{figure*}
+
+On Mild terrain, DM\textsuperscript{2}-CPG-RL sustains 100\% survival at every $K$ while cutting angular velocity by 22.1\% from $K=0$ to $K=4$ and minimizing CoT at $K=1$ and VelMAE at $K=2$. On Moderate terrain, DM\textsuperscript{2}-CPG-RL outperforms centralized survival by 2.78 pp at $K=1$ with 4.88 times smaller cross-run standard deviation, peaks at 99.97\% survival at $K=2$ while reducing CoT by 5.5\% and VelMAE by 15.1\% relative to $K=0$, and declines by 1.67 pp at $K=4$ as stiff coupling restricts local yielding over 6 cm steps. On severe Rough terrain, blind flat-trained policies drop below 7\% survival for both controllers, although DM\textsuperscript{2}-CPG-RL lowers horizontal foot collision forces by up to 0.52 N across every $K$.
+
 \subsection{Dynamic Fault Tolerance, Coupling Synergy, and Cross-Limb Generalization}
 
 Across 72 head-to-head dynamic fault and impulse evaluations without fault-aware retraining, anomalies are injected at $t = 5.0\,\text{s}$ across all three training seeds. Table~\ref{tab:fault_k1} compiles all nine fault and push modes at $K=1$, while Table~\ref{tab:coupling_fault} reports the cross-coupling knee-lock matrix across $K \in \{0, 1, 2, 4\}$, balanced two-way ANOVA main effects, and small-sample bias-corrected Hedges' $g$.
