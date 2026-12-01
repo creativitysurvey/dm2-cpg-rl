@@ -3,7 +3,7 @@
 Official implementation and reproducibility artifact for **DM2-CPG-RL**, a Centralized Training with Decentralized Execution (CTDE) architecture pairing a parameter-shared single-leg recurrent actor (`DM2ActorCriticRecurrent`) and four isolated LSTM hidden states (`SharedLegMemory`) with an amplitude-weighted Kuramoto CPG network in NVIDIA Isaac Lab.
 
 - **Manuscript PDF**: [`paper/main.pdf`](paper/main.pdf)
-- **Precomputed Evaluation Tables (281 runs)**: [`results/tables/`](results/tables/) (verified via [`results/CHECKSUMS.sha256`](results/CHECKSUMS.sha256))
+- **Precomputed Evaluation Tables (323 runs)**: [`results/tables/`](results/tables/) (verified via [`results/CHECKSUMS.sha256`](results/CHECKSUMS.sha256))
 
 ---
 
@@ -19,7 +19,7 @@ dm2-cpg-rl/
 │   ├── pipelines/             # Parameterized evaluation pipelines
 │   └── analysis/              # Aggregation and publication figure scripts
 ├── results/
-│   ├── tables/                # Aggregated CSVs for all 281 evaluation campaigns
+│   ├── tables/                # Aggregated CSVs for all 323 evaluation campaigns
 │   └── CHECKSUMS.sha256       # SHA-256 artifact integrity manifest
 └── paper/                     # Self-contained LaTeX manuscript, BibTeX, figures, and Makefile
 ```
@@ -36,7 +36,10 @@ dm2-cpg-rl/
 | **Table IV & Fig. 8** | 30-run dynamic fault & lateral-push benchmark ($N=3$) | `experiments/analysis/summarize_extended.py` | `results/tables/fault_tolerance_summary.csv` |
 | **Table V & Fig. 10** | Gait kinematics across >250,000 step cycles | `scripts/eval/gait_contact_pattern.py`, `gait_cycle_pos.py` | `results/tables/gait_*_summary.csv` |
 | **Table VI** | Complex-terrain benchmarks & 2048 vs. 4096 scaling | `experiments/analysis/summarize_all.py` | `results/tables/summary_all_results.csv` |
-| **Figs. 6, 7, 8, 10** | All empirical manuscript plots | `experiments/analysis/generate_paper_figures.py` | `paper/figures/*.pdf` |
+| **Table IV, V & Fig. 9** | 72-run dynamic fault, cross-coupling, RL lock, torque gradient & bias | `experiments/analysis/summarize_supplement.py` | `results/tables/supplement_fault_summary.csv` |
+| **Table VII** | Real-time single-robot edge inference latency (CPU-1T/4T, GPU) | `experiments/analysis/benchmark_inference.py` | `results/tables/inference_latency_benchmark.csv` |
+| **Fig. 10** | Four-leg contact gait raster & support load redistribution | `experiments/analysis/generate_paper_figures.py` | `paper/figures/fig_contact_gait_raster.pdf` |
+| **Figs. 6--11** | All empirical manuscript plots | `experiments/analysis/generate_paper_figures.py` | `paper/figures/*.pdf` |
 
 ---
 

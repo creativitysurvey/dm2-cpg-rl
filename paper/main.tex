@@ -1,10 +1,11 @@
-\documentclass[onecolumn]{IEEEtran}
+\documentclass[journal]{IEEEtran}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{mathtools}
 \usepackage{amssymb}
 \usepackage{amsmath}
+\usepackage{amsthm}
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{multirow}
@@ -12,103 +13,88 @@
 \usepackage{tikz}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
-
-\usetikzlibrary{
-  arrows.meta,
-  positioning,
-  shapes.geometric,
-  fit,
-  calc
-}
-
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
 \usepackage{algorithm}
 \usepackage{algorithmicx}
 \usepackage{algpseudocode}
 \algrenewcommand\algorithmicrequire{\textbf{Input:}}
 \algrenewcommand\algorithmicensure{\textbf{Output:}}
-
 \usepackage{graphicx}
 \usepackage{url}
 \usepackage{xcolor}
 \usepackage[colorlinks=true, linkcolor=blue, citecolor=green!50!black, urlcolor=blue!80!black]{hyperref}
 
+\newtheorem{proposition}{Proposition}
 \IEEEoverridecommandlockouts
 
 \begin{document}
 
-\title{DM\textsuperscript{2}-CPG-RL: A Decentralized Modular Recurrent CPG-RL Framework for Adaptive and Fault-Tolerant Quadruped Locomotion}
+\title{DM\textsuperscript{2}-CPG-RL: Decentralized Modular Memory CPG-RL for Adaptive and Fault-Tolerant Quadruped Locomotion}
+
+\author{Anonymous Authors%
+\thanks{Code, evaluation tables, SHA-256 verification manifests, and reproducibility scripts are available at \url{https://github.com/creativitysurvey/dm2-cpg-rl}.}}
 
 \maketitle
 
 \begin{abstract}
-Hybrid controllers that combine Central Pattern Generators (CPGs) with Deep Reinforcement Learning (DRL) unite biologically inspired rhythmic stability with data-driven adaptability, yet prevailing designs rely on a single centralized policy that fuses all twelve joints into one monolithic recurrent state. Such global entanglement creates a critical single point of failure because an unmodeled mechanical jam or kinematic arrest in one limb corrupts the shared hidden memory governing all remaining healthy legs. To eliminate this structural vulnerability while preserving coordinated multi-legged locomotion, we propose Decentralized Modular CPG-RL (DM\textsuperscript{2}-CPG-RL), a Centralized Training with Decentralized Execution (CTDE) architecture that treats each leg of a quadruped as a semi-autonomous agent sharing a recurrent single-leg policy while maintaining four strictly isolated LSTM hidden states. At 100 Hz execution, each leg agent observes only 31 local proprioceptive, oscillator, and signed morphological leg-identity features and outputs three local CPG modulations for bidirectional step amplitude and intrinsic frequency, whereas global gait coordination emerges at 1000 Hz through an amplitude-weighted Kuramoto phase-coupling network and closed-form inverse kinematics. Across 27 trained Unitree A1 models and 281 evaluation campaigns in NVIDIA Isaac Lab, we systematically benchmark coupling strength across $K \in \{0, 1, 2, 4\}$, zero-shot transfer to unseen rough terrains, emergent gait kinematics across more than 250\,000 step cycles, and head-to-head dynamic fault injection without fault-specific retraining. Under a sudden front-right knee-joint lock during steady-state walking, DM\textsuperscript{2}-CPG-RL sustains a 98.05\% survival rate compared with 25.36\% for an identically trained centralized CPG-RL baseline, raising viability by 72.69 percentage points while shrinking cross-seed variance by 12.0 times, cutting post-fault velocity tracking error by 61.4\%, and accelerating recovery by 2.61 times. Under a 1.0 m/s lateral velocity impulse, DM\textsuperscript{2}-CPG-RL recovers 23.5\% faster at 100\% survival. Across the full 216-run zero-shot terrain matrix, intermediate coupling at $K \in \{1, 2\}$ proves vital for decentralized locomotion, lowering flat-terrain body angular velocity jitter by up to 29.3\%, attaining 99.97\% survival on unseen moderate rough terrain, and consistently reducing horizontal foot impact forces on severe rough terrain. We further characterize regimes where centralized cross-leg observability remains advantageous, namely mild single-leg encoder noise and sensor blackout, establishing concrete architectural guidelines for resilient legged control. Code and reproducibility artifacts are publicly available at \url{https://github.com/creativitysurvey/dm2-cpg-rl}.
+Hybrid controllers that combine Central Pattern Generators (CPGs) with Deep Reinforcement Learning (DRL) unite rhythmic stability with adaptive agility, yet prevailing designs fuse all twelve joints into one centralized recurrent state. Such global entanglement creates a single point of failure because an unmodeled mechanical jam in one limb corrupts the shared hidden memory governing all remaining healthy legs. We propose Decentralized Modular Memory CPG-RL (DM\textsuperscript{2}-CPG-RL), a Centralized Training with Decentralized Execution (CTDE) architecture that treats each quadruped leg as a semi-autonomous agent sharing a single-leg recurrent policy while preserving four strictly isolated LSTM hidden states. Each leg observes only 31 local proprioceptive, oscillator, and signed leg-identity features at 100 Hz, whereas global gait coordination emerges at 1000 Hz through an amplitude-weighted Kuramoto phase-coupling network and closed-form inverse kinematics. Across 27 Unitree A1 models and 323 evaluation campaigns in NVIDIA Isaac Lab, we establish that recurrent memory isolation and Kuramoto coupling must act synergistically. Under unmodeled knee locking across coupled regimes and front-rear limbs, DM\textsuperscript{2}-CPG-RL sustains 96.07\% survival versus 33.32\% for matched centralized CPG-RL with high statistical significance, lifting front-right knee-lock survival at $K=1$ by 72.69 percentage points and rear-left survival by 87.53 percentage points while cutting post-fault tracking error by 61.4\% and accelerating lateral-push recovery by 23.5\%. Intermediate coupling achieves 99.97\% zero-shot moderate rough-terrain survival, while real-time benchmarks confirm sub-0.44 ms P99 inference latency within 4.4\% of the 100 Hz control budget.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Quadruped Locomotion, Central Pattern Generators, Deep Reinforcement Learning, Decentralized Control, Fault Tolerance, Multi-Agent Reinforcement Learning, Bio-Inspired Robotics
+Quadruped locomotion, central pattern generators, deep reinforcement learning, decentralized control, fault tolerance, multi-agent reinforcement learning, bio-inspired robotics.
 \end{IEEEkeywords}
 
 \section{Introduction}
 
 \subsection{Background and Evolution of Quadruped Locomotion Control}
 
-Deploying autonomous quadruped robots across unstructured, irregular, and dynamic outdoor settings such as disaster response sites, underground inspection tunnels, and mountainous trails remains a central challenge in robotics. Unlike wheeled or tracked platforms that require continuous ground support, legged robots select discrete footholds and can maintain body stability across uneven elevation profiles. Realizing this mechanical versatility demands a locomotion controller that balances high-frequency reactive stabilization with rhythmic interlimb coordination, energetic efficiency, and resilience against unmodeled physical anomalies \cite{Raj2026Analysis}.
+Autonomous quadruped robots deployed in disaster sites, subterranean inspection corridors, and rough outdoor trails must traverse discontinuous ground while rejecting sudden impulses and unmodeled actuator anomalies \cite{hwangbo2019learning, miki2022learning}. Unlike wheeled vehicles, legged platforms choose discrete footholds and adjust posture continuously, demanding controllers that balance rhythmic stability, energetic efficiency, and runtime fault resilience.
 
-Early legged locomotion controllers relied primarily on explicit mathematical optimization and bio-inspired oscillator dynamics. Model Predictive Control (MPC) simplifies a quadruped to a centroidal or single-rigid-body approximation and solves convex or nonlinear programs online to compute ground reaction forces over a receding horizon \cite{dicarlo2018dynamic, kim2019highly, bellicoso2018dynamic}. While MPC delivers mathematically transparent stability margins and strong disturbance rejection on known ground geometries, extending monolithic trajectory solvers to highly irregular surfaces and rapid online replanning increases computational overhead \cite{cheng2024quadruped}. Parallel to optimization-based control, neurobiologically inspired research modeled vertebrate spinal circuits through Central Pattern Generators (CPGs), which are coupled nonlinear oscillator networks capable of generating stable rhythmic trajectories without rhythmic descending commands \cite{ijspeert2008central, rybak2006modelling, ijspeert2007from}. Explicit decentralized CPG controllers demonstrated that adaptive reflexes and physical interlimb coupling can induce spontaneous gait transitions across irregular ground \cite{fukuoka2003adaptive, owaki2017quadruped, fukuhara2018spontaneous}. However, purely handcrafted oscillator rules remain tedious to tune for precise omnidirectional velocity tracking under randomized robot inertias, surface friction shifts, and external impulses.
+Classical model-based controllers formulate convex or nonlinear Model Predictive Control (MPC) over simplified single-rigid-body dynamics to compute ground reaction forces online \cite{dicarlo2018dynamic, kim2019highly, bellicoso2018dynamic}, with perception-aided extensions planning footholds over complex obstacles \cite{cheng2024quadruped}. Parallel bio-inspired controllers emulate vertebrate spinal circuits using Central Pattern Generators (CPGs), where coupled nonlinear oscillators produce rhythmic joint patterns without rhythmic descending inputs \cite{ijspeert2008central, rybak2006modelling, ijspeert2007from}. Decentralized explicit CPGs proved that local load reflexes and physical phase coupling yield spontaneous gait transitions \cite{fukuoka2003adaptive, owaki2017quadruped, fukuhara2018spontaneous}, yet handcrafted oscillator rules remain hard to tune for omnidirectional velocity tracking under varying payloads and surface friction.
 
-Over the past decade, Deep Reinforcement Learning (DRL) transformed legged control by optimizing neural policies directly in massively parallel rigid-body simulators \cite{hwangbo2019learning, lee2020learning, fan2024review}. End-to-end policies map proprioceptive histories or terrain scans straight to joint position targets and have achieved impressive agility over challenging surfaces. Nevertheless, unconstrained joint-space learning frequently suffers from sensitivity to reward shaping and simulation batch scale, and can converge toward low-clearance, high-duty-factor gaits that scuff ground irregularities and exhibit brittle out-of-distribution behavior \cite{carpentier2021recent, liu2024advancements}. Hybrid CPG-RL frameworks reconcile explicit rhythmic priors with neural adaptability by training a DRL policy to modulate CPG frequencies, amplitudes, or spatial offsets while closed-form inverse kinematics and high-frequency joint PD loops execute smooth motor commands \cite{bellegarda2022cpg, shafiee2023puppeteer, shafiee2024viability, watanabe2025hierarchical}.
+Massively parallel Deep Reinforcement Learning (DRL) transformed legged locomotion by optimizing neural policies directly in rigid-body simulators \cite{hwangbo2019learning, lee2020learning, rudin2022learning, miki2022learning}. End-to-end policies achieve remarkable agility, although unconstrained joint-space learning can settle into low-clearance gaits sensitive to reward shaping and batch scale \cite{carpentier2021recent, fan2024review}. Hybrid CPG-RL frameworks reconcile explicit rhythmic structure with learned adaptability by modulating oscillator frequencies and amplitudes through DRL while analytical inverse kinematics and high-frequency PD loops drive smooth joint motions \cite{bellegarda2022cpg, shafiee2023puppeteer, shafiee2024viability, watanabe2025hierarchical}.
 
 \subsection{Structural Bottlenecks of Centralized Hybrid CPG-RL}
 
-Although hybrid CPG-RL architectures substantially constrain exploration and preserve biological foot clearance, prevailing implementations still retain a monolithic centralized actor \cite{bellegarda2022cpg, bellegarda2024visual, xu2024acquiring}. A single neural network ingests the concatenated observations of all four limbs into one recurrent or feedforward latent state and emits all twelve CPG modulation signals simultaneously. This architectural centralization creates three fundamental weaknesses for resilient field deployment.
+Despite the sample efficiency and clearance advantages of hybrid CPG-RL, prevailing implementations retain a monolithic centralized actor that concatenates all four limbs into one global recurrent state and outputs twelve coupled modulation signals simultaneously \cite{bellegarda2022cpg, bellegarda2024visual, xu2024acquiring}. This centralized coupling induces three structural bottlenecks.
 
-First, global recurrent state entanglement introduces a severe single point of failure during localized hardware faults. When one actuator jams mechanically or a single joint loses mobility mid-stride, its stalled joint angle and velocity enter the unified input layer and push the single shared recurrent memory far outside its training manifold. Because that corrupted hidden state simultaneously drives all four legs, the three remaining healthy limbs receive distorted amplitude and frequency commands, rapidly driving the entire robot past its locomotion viability boundary \cite{wieber2008viability}. Recent fault-tolerant CPG studies confirm that monolithic controllers typically collapse under sudden joint lockups unless explicitly exposed to fault scenarios during training \cite{zhang2025ft, deshpande2023deepcpg}.
+First, shared recurrent memory forms a single point of failure under mechanical jamming. When one joint freezes mid-stride, its out-of-distribution proprioceptive state enters the unified input layer and corrupts the single global hidden state driving all four legs, pushing healthy limbs into erratic modulations that rapidly violate locomotion viability \cite{wieber2008viability, zhang2025ft}. Second, centralized actors obscure the functional role of mathematical phase coupling because a monolithic recurrent network coordinates legs internally through hidden activations even when oscillator coupling is absent. Third, routing whole-body states through a single recurrent block impedes per-limb modular edge deployment and hardware-level fault containment \cite{wang2021cpg, deshpande2023deepcpg}.
 
-Second, centralized policies obscure the functional contribution of inter-oscillator phase coupling. Because a centralized recurrent actor observes all four limbs and their oscillator phases directly inside its hidden layers, it can coordinate trotting internally through neural weights even when mathematical phase coupling is disabled. Consequently, existing centralized benchmarks provide limited insight into how explicit Kuramoto phase coupling mediates the trade-off between global synchronization and local limb compliance when inter-leg neural pathways are removed.
+\subsection{The \texorpdfstring{DM\textsuperscript{2}-CPG-RL}{DM2-CPG-RL} Paradigm and Contributions}
 
-Third, monolithic policies couple computational complexity and parameter dimensionality tightly to full-body state concatenation. As robotics platforms scale toward modular or multi-legged morphologies with per-limb edge processing, routing every joint stream through one global recurrent block impedes modular parallelization and hardware-level fault containment \cite{wang2021cpg, raj2024discussion}.
+To decouple per-limb control from cross-leg state corruption without sacrificing coordinated rhythmic locomotion, we present Decentralized Modular Memory CPG-RL (DM\textsuperscript{2}-CPG-RL). Built under the Centralized Training with Decentralized Execution (CTDE) paradigm, DM\textsuperscript{2}-CPG-RL decomposes the actor into four parameter-shared leg controllers that each process a 31-dimensional local observation vector while maintaining four strictly isolated LSTM hidden-cell states. An 80-dimensional centralized recurrent critic guides Proximal Policy Optimization (PPO) strictly during training, whereas global synchronization emerges during execution through a 1000 Hz amplitude-weighted Kuramoto phase-coupling layer beneath the 100 Hz decentralized policy.
 
-\subsection{The DM\textsuperscript{2}-CPG-RL Paradigm and Key Contributions}
-
-To decouple per-limb control from global state corruption while retaining coordinated, high-clearance rhythmic locomotion, we present Decentralized Modular CPG-RL (DM\textsuperscript{2}-CPG-RL). Grounded in the Centralized Training with Decentralized Execution (CTDE) paradigm, DM\textsuperscript{2}-CPG-RL decomposes the quadruped actor into four parameter-shared leg controllers that each consume only a 31-dimensional local observation vector and maintain a strictly independent LSTM hidden-cell state through our \texttt{SharedLegMemory} module. At execution time, no neural activations or joint measurements are shared across legs. Instead, an 80-dimensional centralized recurrent critic guides Proximal Policy Optimization (PPO) exclusively during training, while global gait coordination emerges at runtime through a 1000 Hz amplitude-weighted Kuramoto phase-coupling layer beneath the 100 Hz decentralized policy.
-
-Rather than relying on idealized synthetic assumptions, we design and validate DM\textsuperscript{2}-CPG-RL end-to-end in NVIDIA Isaac Lab on the Unitree A1 quadruped and establish three core contributions backed by 27 trained models and 281 evaluation campaigns.
-
+Validated across 27 trained Unitree A1 models, 323 simulation evaluation campaigns in NVIDIA Isaac Lab, and 5000-step real-time edge inference benchmarks, our contributions are fourfold.
 \begin{itemize}
-    \item \textbf{Isolated Per-Leg Recurrent CTDE Architecture.} We formulate a cooperative Dec-POMDP controller (\texttt{DM2ActorCriticRecurrent}) pairing a 31-dimensional local observation mapper and signed two-dimensional morphological leg encoding with four independent LSTM hidden states and an amplitude-weighted Kuramoto CPG. This design trims actor parameters by 11.5\% relative to an identically structured centralized baseline while enforcing strict execution-time information isolation across limbs.
-    \item \textbf{Comprehensive Multi-Seed Coupling and Zero-Shot Terrain Study.} Across 24 flat-trained models spanning four coupling strengths $K \in \{0, 1, 2, 4\}$ over three independent training seeds, we execute 24 flat evaluations and a complete 216-run paired zero-shot rough-terrain generalization matrix across Mild, Moderate, and severe Rough surfaces, complemented by gait kinematics extracted across more than 250\,000 step cycles. These experiments uncover a clear non-monotonic coupling trade-off unique to decentralized control, identifying intermediate coupling $K \in \{1, 2\}$ as optimal for balancing trunk stabilization against local terrain compliance.
-    \item \textbf{Head-to-Head Runtime Fault Isolation and Boundary Characterization.} Across 30 unmodeled dynamic fault-injection and lateral-push campaigns without fault-aware retraining, we demonstrate that isolated per-leg recurrent memory prevents whole-body collapse under sudden front-right knee locking, lifting survival by 72.69 percentage points and speeding recovery by 2.61 times while accelerating lateral-push recovery by 23.5\%. Equally important, we candidly document the inverse regime under mild single-leg encoder noise and sensor blackout, where centralized cross-leg observability enables implicit filtering, as well as the shared physical support limit under severe 50\% single-leg actuator gain loss.
+    \item \textbf{Isolated Per-Leg Recurrent CTDE Architecture.} We design a cooperative Dec-POMDP controller that pairs a 31-dimensional local observation mapper and signed morphological leg encoding with four isolated LSTM memories and an amplitude-weighted Kuramoto CPG, trimming deployable actor parameters by 11.5\% while enforcing zero cross-leg neural dependency at runtime.
+    \item \textbf{Formal Analysis of Isolation and Coupling Trade-Offs.} We prove execution-time cross-leg independence with bounded indirect coupling and derive the phase-locking stiffness condition explaining why intermediate coupling balances trunk stabilization against local terrain compliance.
+    \item \textbf{Synergistic Fault Isolation Across Coupling, Limbs, and Severities.} Across 72 unmodeled fault-injection and lateral-push runs without fault-aware retraining, we demonstrate that memory isolation and Kuramoto coupling must act jointly. Across coupled knee-lock regimes and front-rear limbs, DM\textsuperscript{2}-CPG-RL lifts survival from 33.32\% to 96.07\% with $p=0.00015$ and Cohen's $d=2.25$, while cutting post-fault error by 37.2\% under 75\% single-leg actuator degradation and surviving extreme $+3.0$ rad encoder bias where centralized control collapses completely.
+    \item \textbf{Full Zero-Shot Terrain Matrix and Edge Latency Verification.} Across 216 paired zero-shot rough-terrain runs, more than 250\,000 gait cycles, and CPU/GPU inference benchmarks, we establish intermediate coupling at $K \in \{1, 2\}$ as optimal, document regimes where centralized cross-leg filtering remains advantageous under mild noise, and verify sub-0.44 ms P99 inference latency.
 \end{itemize}
 
-\subsection{Paper Organization}
-
-The remainder of this paper is organized as follows. Section~\ref{sec:related} reviews explicit model-based and biological controllers, end-to-end neural locomotion, hybrid CPG-RL paradigms, and modular fault-tolerant architectures. Section~\ref{sec:method} presents the mathematical formulation of DM\textsuperscript{2}-CPG-RL, detailing the CTDE recurrent network, 31-dimensional per-leg observation partition, amplitude-weighted Kuramoto CPG equations, PPO optimization algorithm, dual-frequency execution loop, and sim-to-real considerations. Section~\ref{sec:experiments} outlines the experimental protocol and reports empirical findings across training dynamics, flat coupling sweeps, the 216-run zero-shot rough-terrain matrix, dynamic fault-injection benchmarks, emergent gait kinematics, parallel batch scaling, and study limitations. Section~\ref{sec:conclusions} synthesizes architectural deployment guidelines and outlines directions for future research.
+Section~\ref{sec:related} reviews related locomotion paradigms. Section~\ref{sec:method} formulates DM\textsuperscript{2}-CPG-RL and presents our theoretical analysis. Section~\ref{sec:experiments} reports all empirical evaluations and limitations, and Section~\ref{sec:conclusions} concludes with architectural design guidelines.
 
 \section{Related Work}
 \label{sec:related}
 
-\subsection{Explicit Mathematical Optimization and Bio-Inspired CPG Models}
+\subsection{Explicit Optimization and Bio-Inspired CPG Models}
 
-Explicit locomotion controllers generate foot reaction forces or rhythmic limb trajectories from analytical physics or neurobiological differential equations, providing high interpretability and predictable baseline stability. Within optimization-based control, Di Carlo et al.\ \cite{dicarlo2018dynamic} and Kim et al.\ \cite{kim2019highly} combined convex MPC with whole-body impulse control on the MIT Cheetah platform, achieving rapid dynamic trotting and strong push recovery from a simplified single-rigid-body model. Bellicoso et al.\ \cite{bellicoso2018dynamic} extended online nonlinear motion optimization to dynamically adapt posture and gait timing over uneven obstacles, and Cheng et al.\ \cite{cheng2024quadruped} incorporated limited perception into hierarchical MPC to negotiate three-dimensional structures. Despite strong theoretical foundations, centralized trajectory optimization faces rising computational latency when reconciling whole-body dynamics with discontinuous ground constraints in real time.
+Model-based controllers compute foothold forces from simplified rigid-body physics, delivering interpretable stability margins via convex MPC \cite{dicarlo2018dynamic}, whole-body impulse control \cite{kim2019highly}, online nonlinear optimization \cite{bellicoso2018dynamic}, and perception-aided 3D planning \cite{cheng2024quadruped}. Parallel explicit biological models formalize vertebrate spinal circuits as coupled nonlinear oscillators \cite{rybak2006modelling, ijspeert2008central, yu2013survey}, producing amphibious gait transitions in salamander robots \cite{ijspeert2007from} and decentralized adaptive walking in quadrupeds driven by local reflexes and physical phase coupling \cite{fukuoka2003adaptive, owaki2017quadruped, fukuhara2018spontaneous, aoi2017adaptive}. While decentralized explicit CPGs are computationally light and rhythmically resilient, manual parameter tuning struggles to match omnidirectional velocity tracking under broad physical randomization.
 
-Parallel to optimization-based planners, explicit biological models translate vertebrate spinal locomotor networks into coupled nonlinear oscillators \cite{rybak2006modelling, ijspeert2008central, yu2013survey}. Ijspeert et al.\ \cite{ijspeert2007from} demonstrated smooth amphibious gait transitions on a salamander robot driven by an explicit spinal cord model. Crucially for decentralized robotics, Fukuoka et al.\ \cite{fukuoka2003adaptive} paired local adaptive reflexes with CPGs to traverse irregular ground without global trajectory planning, while Owaki and Ishiguro \cite{owaki2017quadruped} and Fukuhara et al.\ \cite{fukuhara2018spontaneous} proved that minimal local load feedback and physical phase coupling among independent leg oscillators spontaneously produce walk-to-trot-to-gallop transitions. Comprehensive reviews by Aoi et al.\ \cite{aoi2017adaptive} highlight how interlimb coordination emerges from weak coupling rather than top-down clocking. Yet purely analytical CPG controllers lack learned feedback gains capable of maintaining accurate omnidirectional velocity tracking across broad payload and friction variations.
+\subsection{End-to-End Neural Locomotion}
 
-\subsection{Implicit End-to-End Neural Locomotion}
+End-to-end DRL optimizes neural mappings directly from sensory histories to joint targets in massively parallel simulators \cite{hwangbo2019learning, lee2020learning, rudin2022learning, miki2022learning}. Recent surveys document rapid progress across agile parkour and perceptive traversal \cite{fan2024review, liu2024advancements, gurram2025reinforcement, li2025application}. However, flat joint-space policies lack built-in rhythmic priors, often converging to low-clearance, high-duty-factor gaits that scuff obstacles and exhibit sensitivity to reward tuning and out-of-distribution sensor perturbations \cite{carpentier2021recent, raj2024discussion, raj2025concise}.
 
-End-to-end DRL replaces explicit trajectory equations with deep neural networks trained through massive parallel simulation to map sensory observations directly to joint targets. Hwangbo et al.\ \cite{hwangbo2019learning} established proprioceptive end-to-end locomotion and fall recovery on ANYmal via actuator modeling and domain randomization, and Lee et al.\ \cite{lee2020learning} extended implicit recurrent policies to blind traversal of rocky and muddy terrains through teacher-student distillation. Recent surveys by Fan et al.\ \cite{fan2024review}, Liu \cite{liu2024advancements}, Gurram et al.\ \cite{gurram2025reinforcement}, and Li \cite{li2025application} chronicle the rapid maturity of data-driven quadruped policies across agile maneuvers and diverse terrains.
+\subsection{Hybrid CPG-DRL and Modular Fault-Tolerant Control}
 
-Nevertheless, monolithic end-to-end architectures harbor well-documented trade-offs \cite{carpentier2021recent, raj2024discussion, raj2025concise}. Without an explicit rhythmic prior, policies often converge to energy-minimizing gaits with low swing foot clearance and high stance duty factor, increasing the risk of toe-scuffing on unmodeled steps. Furthermore, flat black-box policies exhibit acute sensitivity to reward shaping, batch parallelism, and out-of-distribution sensor perturbations, making runtime safety diagnostics difficult when hardware degrades.
+Hybrid CPG-RL constrains DRL actions to oscillator modulation spaces, combining biological clearance with policy adaptability \cite{bellegarda2022cpg, Raj2026Analysis}. Recent variants integrate visual terrain foresight \cite{bellegarda2024visual}, viability-driven gait transitions \cite{shafiee2024viability}, anticipatory supraspinal drive \cite{shafiee2023puppeteer}, hierarchical modulation \cite{watanabe2025hierarchical}, motion-style acquisition \cite{xu2024acquiring}, two-stage postural reflexes \cite{seto2025two}, and reinforced reflex oscillators across bipedal and multi-legged systems \cite{li2024ai, li2023combined, vamshi2025design}. As contrasted in Fig.~\ref{fig:paradigm_compare}, nearly all of these systems retain one centralized actor whose hidden memory entangles all four legs.
 
-\subsection{Hybrid CPG-DRL Control Frameworks}
-
-Hybrid CPG-RL frameworks bridge explicit oscillator stability with neural adaptability by restricting the policy action space to CPG modulation parameters \cite{Raj2026Analysis}. Bellegarda and Ijspeert \cite{bellegarda2022cpg} demonstrated that modulating oscillator amplitudes and intrinsic frequencies via PPO yields resilient omnidirectional trotting and zero-shot sim-to-real transfer on Unitree A1. Subsequent extensions expanded the paradigm along several axes, including visual terrain foresight in Visual CPG-RL \cite{bellegarda2024visual}, viability-driven spontaneous gait transitions \cite{shafiee2024viability}, anticipatory supraspinal modulation in Puppeteer \cite{shafiee2023puppeteer}, hierarchical CPG modulation for multi-terrain adaptation \cite{watanabe2025hierarchical}, style-conditioned motion acquisition \cite{xu2024acquiring}, two-stage CPG and postural reflex learning \cite{seto2025two}, and reinforced reflex oscillator networks for bipedal and hexapod platforms \cite{li2024ai, li2023combined, vamshi2025design}.
-
-\begin{figure}[htbp]
+\begin{figure*}[t]
 \centering
-\resizebox{0.92\linewidth}{!}{%
+\resizebox{0.92\textwidth}{!}{%
 \begin{tikzpicture}[
-    node distance=0.8cm and 1.1cm,
-    blk/.style={draw, rectangle, rounded corners, minimum width=3.1cm, minimum height=0.85cm, align=center, font=\small, thick},
+    node distance=0.7cm and 1.0cm,
+    blk/.style={draw, rectangle, rounded corners, minimum width=3.1cm, minimum height=0.82cm, align=center, font=\small, thick},
     sens/.style={blk, fill=green!10},
     net/.style={blk, fill=blue!8},
     cpg/.style={blk, fill=orange!12},
@@ -116,33 +102,30 @@ Hybrid CPG-RL frameworks bridge explicit oscillator stability with neural adapta
     arr/.style={-Latex, thick},
     cpl/.style={Latex-Latex, thick, dashed, red!75!black}
 ]
-    % Column 1: End-to-End DRL
     \node[font=\bfseries] (t1) {(a) End-to-End DRL};
-    \node[sens, below=0.4cm of t1] (e_s) {Global State $s^t$};
-    \node[net, fill=red!8, below=0.6cm of e_s] (e_n) {Monolithic Policy\\(Joint-Space Mapping)};
-    \node[outb, below=1.6cm of e_n] (e_o) {12 Joint Targets $\mathbf{q}_d$\\(Low Clearance Risk)};
+    \node[sens, below=0.35cm of t1] (e_s) {Global State $s^t$};
+    \node[net, fill=red!8, below=0.55cm of e_s] (e_n) {Monolithic Policy\\Joint-Space Mapping};
+    \node[outb, below=1.5cm of e_n] (e_o) {12 Joint Targets $\mathbf{q}_d$\\Low Clearance Risk};
     \draw[arr] (e_s) -- (e_n);
     \draw[arr] (e_n) -- node[right, font=\scriptsize] {Direct} (e_o);
 
-    % Column 2: Centralized CPG-RL
-    \node[font=\bfseries, right=2.1cm of t1] (t2) {(b) Centralized CPG-RL};
-    \node[sens, below=0.4cm of t2] (c_s) {Global State $s^t \in \mathbb{R}^{80}$};
-    \node[net, fill=red!8, below=0.6cm of c_s] (c_n) {Unified LSTM + MLP\\(Coupled Global Memory)};
-    \node[cpg, below=0.6cm of c_n] (c_c) {Unified CPG + IK\\(4 Oscillators)};
-    \node[outb, below=0.6cm of c_c] (c_o) {12 Joint Targets $\mathbf{q}_d$};
+    \node[font=\bfseries, right=2.0cm of t1] (t2) {(b) Centralized CPG-RL};
+    \node[sens, below=0.35cm of t2] (c_s) {Global State $s^t \in \mathbb{R}^{80}$};
+    \node[net, fill=red!8, below=0.55cm of c_s] (c_n) {Unified LSTM + MLP\\Coupled Global Memory};
+    \node[cpg, below=0.55cm of c_n] (c_c) {Unified CPG + IK\\4 Oscillators};
+    \node[outb, below=0.55cm of c_c] (c_o) {12 Joint Targets $\mathbf{q}_d$};
     \draw[arr] (c_s) -- (c_n);
-    \draw[arr] (c_n) -- node[right, font=\scriptsize] {12-D Global Mod.} (c_c);
+    \draw[arr] (c_n) -- node[right, font=\scriptsize] {12-D Mod.} (c_c);
     \draw[arr] (c_c) -- (c_o);
 
-    % Column 3: DM2-CPG-RL (Proposed)
-    \node[font=\bfseries, right=2.6cm of t2] (t3) {(c) DM\textsuperscript{2}-CPG-RL (Ours)};
-    \node[sens, minimum width=2.1cm, below=0.4cm of t3, xshift=-1.2cm] (d_s1) {Local $o_i^t \in \mathbb{R}^{31}$};
-    \node[sens, minimum width=2.1cm, right=0.35cm of d_s1] (d_s2) {Local $o_j^t \in \mathbb{R}^{31}$};
-    \node[net, minimum width=2.1cm, below=0.6cm of d_s1] (d_n1) {Shared Actor\\LSTM $(h_i,c_i)$};
-    \node[net, minimum width=2.1cm, below=0.6cm of d_s2] (d_n2) {Shared Actor\\LSTM $(h_j,c_j)$};
-    \node[cpg, minimum width=2.1cm, below=0.6cm of d_n1] (d_c1) {Local CPG $i$\\+ IK};
-    \node[cpg, minimum width=2.1cm, below=0.6cm of d_n2] (d_c2) {Local CPG $j$\\+ IK};
-    \node[outb, minimum width=4.55cm, below=0.6cm of $(d_c1.south)!0.5!(d_c2.south)$] (d_o) {Isolated Limb Execution + Kuramoto Sync};
+    \node[font=\bfseries, right=2.5cm of t2] (t3) {(c) DM\textsuperscript{2}-CPG-RL (Ours)};
+    \node[sens, minimum width=2.15cm, below=0.35cm of t3, xshift=-1.2cm] (d_s1) {Local $o_i^t \in \mathbb{R}^{31}$};
+    \node[sens, minimum width=2.15cm, right=0.35cm of d_s1] (d_s2) {Local $o_j^t \in \mathbb{R}^{31}$};
+    \node[net, minimum width=2.15cm, below=0.55cm of d_s1] (d_n1) {Shared Actor\\LSTM $(h_i,c_i)$};
+    \node[net, minimum width=2.15cm, below=0.55cm of d_s2] (d_n2) {Shared Actor\\LSTM $(h_j,c_j)$};
+    \node[cpg, minimum width=2.15cm, below=0.55cm of d_n1] (d_c1) {Local CPG $i$\\+ IK};
+    \node[cpg, minimum width=2.15cm, below=0.55cm of d_n2] (d_c2) {Local CPG $j$\\+ IK};
+    \node[outb, minimum width=4.65cm, below=0.55cm of $(d_c1.south)!0.5!(d_c2.south)$] (d_o) {Isolated Limb Execution + Kuramoto Sync};
     \draw[arr] (d_s1) -- (d_n1);
     \draw[arr] (d_s2) -- (d_n2);
     \draw[arr] (d_n1) -- (d_c1);
@@ -151,80 +134,71 @@ Hybrid CPG-RL frameworks bridge explicit oscillator stability with neural adapta
     \draw[arr] (d_c1.south) -- (d_c1.south |- d_o.north);
     \draw[arr] (d_c2.south) -- (d_c2.south |- d_o.north);
 
-    % Dividers
     \draw[dashed, gray] ($(t1.north east)!0.5!(t2.north west)$) -- ($(e_o.south east)!0.5!(c_o.south west)$);
     \draw[dashed, gray] ($(t2.north east)!0.42!(t3.north west)$) -- ($(c_o.south east)!0.42!(d_o.south west)$);
 \end{tikzpicture}%
 }
-\caption{Paradigm comparison across end-to-end joint-space DRL, centralized recurrent CPG-RL, and our proposed decentralized modular DM\textsuperscript{2}-CPG-RL framework. Isolating per-leg recurrent states removes neural cross-leg failure propagation while delegating synchronization to the physical Kuramoto coupling layer.}
+\caption{Paradigm comparison across end-to-end joint-space DRL, centralized recurrent CPG-RL, and our decentralized modular memory DM\textsuperscript{2}-CPG-RL framework. Isolating per-leg recurrent states removes cross-leg neural failure propagation while delegating interlimb synchronization to physical Kuramoto phase coupling.}
 \label{fig:paradigm_compare}
-\end{figure}
+\end{figure*}
 
-As contrasted in Fig.~\ref{fig:paradigm_compare}, nearly all prior CPG-RL controllers retain a centralized neural actor that processes whole-body observations through one unified hidden state. While effective in nominal walking, this structure entangles all four limbs inside the recurrent memory.
+Modular and fault-tolerant CPG learning distributes control across limbs for scalability and resilience. Wang et al.\ \cite{wang2021cpg} applied hierarchical CPG modulation to modular quadrupeds, Deshpande et al.\ \cite{deshpande2023deepcpg} introduced distributed DeepCPG policies, Wieber \cite{wieber2008viability} formalized locomotion viability margins, and Zhang et al.\ \cite{zhang2025ft} proposed FT-CPG using fault-aware training under multi-joint failures. Fig.~\ref{fig:fault_isolation_mech} contrasts failure propagation in centralized memory against containment in isolated per-leg memory. Unlike prior fault-tolerant approaches that require explicit fault injection during training, we investigate whether architectural memory isolation paired with Kuramoto coupling yields zero-shot resilience against unmodeled mechanical jamming and clarify its exact trade-offs across coupling strength, limb location, and sensory noise regimes.
 
-\subsection{Modular Decentralization and Fault-Tolerant Legged Control}
-
-Distributing control across limbs has attracted growing interest as a pathway to morphological scalability and inherent resilience. Wang et al.\ \cite{wang2021cpg} introduced hierarchical CPG modulation for modular quadrupeds to manage multi-limb state-action complexity, while Deshpande et al.\ \cite{deshpande2023deepcpg} proposed DeepCPG to distribute rhythmic policy generation across coupled neural modules mimicking biological spinal networks. In the context of actuator failures, Wieber \cite{wieber2008viability} formalized locomotion viability as the avoidance of irreversible terminal states, and Zhang et al.\ \cite{zhang2025ft} recently introduced FT-CPG to maintain quadrupedal locomotion under multi-joint degradation through fault-aware CPG learning.
-
-\begin{figure}[htbp]
+\begin{figure*}[t]
 \centering
-\resizebox{0.92\linewidth}{!}{%
+\resizebox{0.92\textwidth}{!}{%
 \begin{tikzpicture}[
-    node distance=0.8cm and 1.1cm,
-    box/.style={draw, rectangle, rounded corners, minimum width=2.5cm, minimum height=0.8cm, align=center, font=\small, thick},
+    node distance=0.7cm and 1.0cm,
+    box/.style={draw, rectangle, rounded corners, minimum width=2.6cm, minimum height=0.8cm, align=center, font=\small, thick},
     ok/.style={box, fill=green!12},
-    bad/.style={box, fill=red!18, draw=red!80!black},
-    net/.style={box, fill=blue!8},
+    bad/.style={box, fill=red!16, draw=red!80!black},
+    net/.style={box, fill=orange!15},
     arr/.style={-Latex, thick},
     badarr/.style={-Latex, thick, red!80!black}
 ]
-    % Left: Centralized failure propagation
-    \node[font=\bfseries, text=red!75!black] (lt) {(a) Centralized Recurrent Entanglement (Failure Cascade)};
-    \node[bad, below=0.45cm of lt, xshift=-1.6cm] (c_fr) {FR Jammed\\Joint State};
+    \node[font=\bfseries, text=red!75!black] (lt) {(a) Centralized Memory Entanglement};
+    \node[bad, below=0.4cm of lt, xshift=-1.55cm] (c_fr) {FR Jammed\\Joint State};
     \node[ok, right=0.5cm of c_fr] (c_hl) {FL, RL, RR\\Healthy States};
-    \node[bad, minimum width=4.6cm, below=0.7cm of $(c_fr.south)!0.5!(c_hl.south)$] (c_lstm) {Shared Global LSTM Memory\\(Corrupted Out-of-Distribution Hidden State)};
-    \node[bad, below=0.7cm of c_lstm, xshift=-1.55cm, minimum width=2.3cm] (c_out1) {Distorted FR\\Modulation};
-    \node[bad, below=0.7cm of c_lstm, xshift=1.55cm, minimum width=2.5cm] (c_out2) {Corrupted FL, RL, RR\\Modulations $\to$ Collapse};
+    \node[bad, minimum width=5.0cm, below=0.6cm of $(c_fr.south)!0.5!(c_hl.south)$] (c_lstm) {Shared Global LSTM Memory\\Out-of-Distribution Hidden State};
+    \node[bad, below=0.6cm of c_lstm, xshift=-1.5cm, minimum width=2.3cm] (c_out1) {Distorted FR\\Modulation};
+    \node[bad, below=0.6cm of c_lstm, xshift=1.55cm, minimum width=2.6cm] (c_out2) {Corrupted FL, RL, RR\\Commands $\to$ Collapse};
     \draw[badarr] (c_fr) -- (c_lstm);
     \draw[arr] (c_hl) -- (c_lstm);
     \draw[badarr] (c_lstm) -- (c_out1);
     \draw[badarr] (c_lstm) -- (c_out2);
 
-    % Right: DM2 isolated memory
-    \node[font=\bfseries, text=blue!75!black, right=2.4cm of lt] (rt) {(b) DM\textsuperscript{2}-CPG-RL Memory Isolation (Fault Containment)};
-    \node[bad, below=0.45cm of rt, xshift=-1.6cm] (d_fr) {FR Jammed\\Local Obs $o_2^t$};
+    \node[font=\bfseries, text=blue!75!black, right=2.6cm of lt] (rt) {(b) DM\textsuperscript{2}-CPG-RL Memory Isolation};
+    \node[bad, below=0.4cm of rt, xshift=-1.55cm] (d_fr) {FR Jammed\\Local Obs $o_2^t$};
     \node[ok, right=0.5cm of d_fr] (d_hl) {FL, RL, RR\\Clean Local Obs};
-    \node[bad, below=0.7cm of d_fr] (d_m1) {FR LSTM $(h_2,c_2)$\\(Localized Anomaly)};
-    \node[ok, below=0.7cm of d_hl] (d_m2) {FL, RL, RR LSTMs\\(Strictly Uncorrupted)};
-    \node[net, fill=orange!15, minimum width=5.2cm, below=0.7cm of $(d_m1.south)!0.5!(d_m2.south)$] (d_out) {Kuramoto Phase Coupling + Shared Trunk IMU\\Healthy Legs Rebalance Support (98.05\% Survival)};
+    \node[bad, below=0.6cm of d_fr] (d_m1) {FR LSTM $(h_2,c_2)$\\Localized Anomaly};
+    \node[ok, below=0.6cm of d_hl] (d_m2) {FL, RL, RR LSTMs\\Strictly Uncorrupted};
+    \node[net, minimum width=5.6cm, below=0.6cm of $(d_m1.south)!0.5!(d_m2.south)$] (d_out) {Kuramoto Coupling + Shared Trunk IMU\\Healthy Legs Rebalance Support (98.05\% Survival)};
     \draw[badarr] (d_fr) -- (d_m1);
     \draw[arr] (d_hl) -- (d_m2);
     \draw[badarr] (d_m1) -- (d_m1.south |- d_out.north);
     \draw[arr] (d_m2) -- (d_m2.south |- d_out.north);
-    \draw[thick, dashed, gray] ($(c_hl.north east)!0.48!(d_fr.north west) + (0,0.6)$) -- ($(c_out2.south east)!0.48!(d_out.south west) - (0,0.2)$);
+    \draw[thick, dashed, gray] ($(c_hl.north east)!0.48!(d_fr.north west) + (0,0.65)$) -- ($(c_out2.south east)!0.48!(d_out.south west) - (0,0.2)$);
 \end{tikzpicture}%
 }
-\caption{Information-flow mechanism behind unmodeled mechanical fault containment. Centralized recurrent memory propagates localized joint arrest into healthy leg commands, whereas DM\textsuperscript{2}-CPG-RL isolates each leg's LSTM hidden state so healthy limbs rebalance support via trunk IMU feedback and phase coupling.}
+\caption{Information-flow mechanism underlying unmodeled mechanical fault containment. Centralized recurrent memory propagates localized joint arrest into healthy leg commands, whereas DM\textsuperscript{2}-CPG-RL isolates each leg's LSTM state so healthy limbs rebalance support via trunk IMU feedback and bounded Kuramoto coupling.}
 \label{fig:fault_isolation_mech}
-\end{figure}
-
-Despite these advances, two critical questions remain underexplored in prior literature. First, can strict per-leg recurrent memory isolation provide zero-shot survival against unmodeled mechanical joint locking without any fault injection during training? Fig.~\ref{fig:fault_isolation_mech} illustrates why isolated recurrent states prevent anomaly propagation across legs. Second, under identical simulation budgets and reward functions, how does inter-oscillator coupling strength $K$ shape zero-shot terrain transfer and sensory fault trade-offs differently in centralized versus decentralized recurrent CPG-RL? Our study directly answers both questions through a unified, fully reproducible CTDE implementation and 281 controlled evaluation campaigns.
+\end{figure*}
 
 \section{The \texorpdfstring{DM\textsuperscript{2}-CPG-RL}{DM2-CPG-RL} Framework}
 \label{sec:method}
 
-\subsection{Cooperative Dec-POMDP Formulation and CTDE Recurrent Architecture}
+\subsection{Cooperative Dec-POMDP and CTDE Recurrent Architecture}
 
-We formulate decentralized quadrupedal locomotion as a cooperative Decentralized Partially Observable Markov Decision Process (Dec-POMDP) defined by the tuple $\mathcal{M} = \langle \mathcal{I}, \mathcal{S}, \{\mathcal{A}_i\}, \{\mathcal{O}_i\}, \mathcal{P}, \mathcal{R}, \gamma \rangle$. Here $\mathcal{I} = \{1, 2, 3, 4\}$ indexes the four limbs of the Unitree A1 quadruped in the order front-left (FL), front-right (FR), rear-left (RL), and rear-right (RR). The underlying global state $s^t \in \mathcal{S}$ encompasses the full rigid-body robot state and oscillator states and is observed only partially by each limb through a 31-dimensional local observation $o_i^t \in \mathcal{O}_i$. At each 100 Hz policy step, leg $i$ produces a continuous 3-dimensional modulation action $a_i^t \in \mathcal{A}_i = [-1, 1]^3$. The joint action $\mathbf{a}^t = (a_1^t, a_2^t, a_3^t, a_4^t)$ drives the physical transition kernel $\mathcal{P}(s^{t+1} \mid s^t, \mathbf{a}^t)$, and all four agents cooperate to maximize the expected discounted sum of a shared global reward $r_t = \mathcal{R}(s^t, \mathbf{a}^t)$ with discount factor $\gamma = 0.99$.
+We formulate decentralized quadrupedal locomotion as a cooperative Decentralized Partially Observable Markov Decision Process (Dec-POMDP) defined by $\mathcal{M} = \langle \mathcal{I}, \mathcal{S}, \{\mathcal{A}_i\}, \{\mathcal{O}_i\}, \mathcal{P}, \mathcal{R}, \gamma \rangle$, where $\mathcal{I} = \{1, 2, 3, 4\}$ indexes front-left (FL), front-right (FR), rear-left (RL), and rear-right (RR) limbs. At each 100 Hz control step, leg $i$ receives only a 31-dimensional local observation $o_i^t \in \mathcal{O}_i$ and outputs a continuous modulation action $a_i^t \in \mathcal{A}_i = [-1, 1]^3$. The joint action $\mathbf{a}^t = (a_1^t, a_2^t, a_3^t, a_4^t)$ drives transitions under $\mathcal{P}(s^{t+1} \mid s^t, \mathbf{a}^t)$ to maximize the expected discounted global reward with $\gamma = 0.99$.
 
-Training four completely independent neural policies from scratch in a continuous locomotion space increases sample variance and breaks morphological symmetry. Conversely, fusing all limbs inside a single centralized actor destroys fault isolation. We therefore adopt a Centralized Training with Decentralized Execution (CTDE) actor-critic architecture implemented as \texttt{DM2ActorCriticRecurrent}, depicted in Fig.~\ref{fig:dm2_arch}.
+To combine parameter efficiency with strict execution-time fault containment, we adopt a CTDE recurrent actor-critic architecture illustrated in Fig.~\ref{fig:dm2_arch}. All four legs share identical actor weights $\theta$, comprising a single-layer LSTM with 256 hidden units followed by a two-layer ELU Multi-Layer Perceptron (MLP) of widths 256 and 128 mapping recurrent features to the three local CPG action means. Crucially, weight sharing never entails state sharing. Our \texttt{SharedLegMemory} module packs limb inputs along independent batch slices so each leg retains an isolated hidden-cell state $(h_i^t, c_i^t)$, prohibiting neural message passing across legs during execution. During PPO training, an asymmetric centralized recurrent critic $V_\phi(s^t)$ consumes the complete 80-dimensional global state through an independent LSTM of width 256 and a $[256, 128]$ ELU MLP to provide low-variance value estimates, and is discarded prior to deployment. Processing 31 inputs and 3 outputs instead of 80 and 12 lowers the deployable actor footprint from 446\,348 parameters in centralized CPG-RL to 395\,011 parameters in DM\textsuperscript{2}-CPG-RL, yielding an 11.5\% reduction.
 
-\begin{figure}[htbp]
+\begin{figure*}[t]
 \centering
-\resizebox{0.93\linewidth}{!}{%
+\resizebox{0.93\textwidth}{!}{%
 \begin{tikzpicture}[
-    node distance=0.85cm and 1.1cm,
-    box/.style={draw, rectangle, rounded corners, minimum width=2.85cm, minimum height=0.85cm, align=center, font=\small, thick},
+    node distance=0.75cm and 1.0cm,
+    box/.style={draw, rectangle, rounded corners, minimum width=2.85cm, minimum height=0.82cm, align=center, font=\small, thick},
     obsbox/.style={box, fill=green!10},
     netbox/.style={box, fill=blue!8},
     cpgbox/.style={box, fill=orange!12},
@@ -237,76 +211,61 @@ Training four completely independent neural policies from scratch in a continuou
     \node[obsbox, right=0.5cm of o2] (o3) {Leg 3 (RL)\\Local $o_3^t \in \mathbb{R}^{31}$};
     \node[obsbox, right=0.5cm of o3] (o4) {Leg 4 (RR)\\Local $o_4^t \in \mathbb{R}^{31}$};
 
-    \node[netbox, below=0.8cm of o1] (m1) {Shared LSTM-256\\State $(h_1^t, c_1^t)$};
-    \node[netbox, below=0.8cm of o2] (m2) {Shared LSTM-256\\State $(h_2^t, c_2^t)$};
-    \node[netbox, below=0.8cm of o3] (m3) {Shared LSTM-256\\State $(h_3^t, c_3^t)$};
-    \node[netbox, below=0.8cm of o4] (m4) {Shared LSTM-256\\State $(h_4^t, c_4^t)$};
+    \node[netbox, below=0.7cm of o1] (m1) {Shared LSTM-256\\State $(h_1^t, c_1^t)$};
+    \node[netbox, below=0.7cm of o2] (m2) {Shared LSTM-256\\State $(h_2^t, c_2^t)$};
+    \node[netbox, below=0.7cm of o3] (m3) {Shared LSTM-256\\State $(h_3^t, c_3^t)$};
+    \node[netbox, below=0.7cm of o4] (m4) {Shared LSTM-256\\State $(h_4^t, c_4^t)$};
 
-    \node[netbox, below=0.7cm of m1] (a1) {Shared ELU MLP\\$[256,128]\to a_1^t$};
-    \node[netbox, below=0.7cm of m2] (a2) {Shared ELU MLP\\$[256,128]\to a_2^t$};
-    \node[netbox, below=0.7cm of m3] (a3) {Shared ELU MLP\\$[256,128]\to a_3^t$};
-    \node[netbox, below=0.7cm of m4] (a4) {Shared ELU MLP\\$[256,128]\to a_4^t$};
+    \node[netbox, below=0.65cm of m1] (a1) {Shared ELU MLP\\$[256,128]\to a_1^t$};
+    \node[netbox, below=0.65cm of m2] (a2) {Shared ELU MLP\\$[256,128]\to a_2^t$};
+    \node[netbox, below=0.65cm of m3] (a3) {Shared ELU MLP\\$[256,128]\to a_3^t$};
+    \node[netbox, below=0.65cm of m4] (a4) {Shared ELU MLP\\$[256,128]\to a_4^t$};
 
-    \node[cpgbox, below=0.8cm of a1] (c1) {Oscillator 1\\$\mathbf{r}_1, \theta_1 \to \mathbf{q}_{d,1}$};
-    \node[cpgbox, below=0.8cm of a2] (c2) {Oscillator 2\\$\mathbf{r}_2, \theta_2 \to \mathbf{q}_{d,2}$};
-    \node[cpgbox, below=0.8cm of a3] (c3) {Oscillator 3\\$\mathbf{r}_3, \theta_3 \to \mathbf{q}_{d,3}$};
-    \node[cpgbox, below=0.8cm of a4] (c4) {Oscillator 4\\$\mathbf{r}_4, \theta_4 \to \mathbf{q}_{d,4}$};
+    \node[cpgbox, below=0.7cm of a1] (c1) {Oscillator 1\\$\mathbf{r}_1, \theta_1 \to \mathbf{q}_{d,1}$};
+    \node[cpgbox, below=0.7cm of a2] (c2) {Oscillator 2\\$\mathbf{r}_2, \theta_2 \to \mathbf{q}_{d,2}$};
+    \node[cpgbox, below=0.7cm of a3] (c3) {Oscillator 3\\$\mathbf{r}_3, \theta_3 \to \mathbf{q}_{d,3}$};
+    \node[cpgbox, below=0.7cm of a4] (c4) {Oscillator 4\\$\mathbf{r}_4, \theta_4 \to \mathbf{q}_{d,4}$};
 
     \foreach \i in {1,2,3,4}{
         \draw[arrow] (o\i) -- (m\i);
         \draw[arrow] (m\i) -- (a\i);
         \draw[arrow] (a\i) -- (c\i);
     }
-
     \draw[couple] (c1.east) -- (c2.west);
     \draw[couple] (c2.east) -- (c3.west);
     \draw[couple] (c3.east) -- (c4.west);
-    \node[below=0.35cm of $(c2.south)!0.5!(c3.south)$, font=\small\bfseries, text=red!75!black] (cpllbl) {Amplitude-Weighted Kuramoto Phase Coupling ($K$, 1000 Hz) + Analytical IK \& Joint PD};
+    \node[below=0.3cm of $(c2.south)!0.5!(c3.south)$, font=\small\bfseries, text=red!75!black] {Amplitude-Weighted Kuramoto Phase Coupling ($K$, 1000 Hz) + Analytical IK \& Joint PD};
 
-    \node[criticbox, right=0.85cm of m4, minimum width=3.15cm, minimum height=2.25cm] (crit) {\textbf{Training-Only Critic}\\Global $s^t \in \mathbb{R}^{80}$\\LSTM-256 + $[256,128]$\\$\to V_\phi(s^t)$};
+    \node[criticbox, right=0.8cm of m4, minimum width=3.1cm, minimum height=2.2cm] (crit) {\textbf{Training-Only Critic}\\Global $s^t \in \mathbb{R}^{80}$\\LSTM-256 + $[256,128]$\\$\to V_\phi(s^t)$};
     \draw[arrow, dashed] (o4.east) -| (crit.north);
 \end{tikzpicture}%
 }
-\caption{Complete CTDE architecture of DM\textsuperscript{2}-CPG-RL (\texttt{DM2ActorCriticRecurrent}). All four leg agents share identical actor weights while maintaining four strictly independent LSTM hidden states $(h_i^t, c_i^t)$ via \texttt{SharedLegMemory}. Global coordination arises through the 1000 Hz Kuramoto coupling layer, while the 80-dimensional recurrent critic is discarded after training.}
+\caption{CTDE architecture of DM\textsuperscript{2}-CPG-RL. Four leg agents share identical actor weights while preserving strictly isolated LSTM states $(h_i^t, c_i^t)$ during execution. Interlimb coordination emerges via the 1000 Hz amplitude-weighted Kuramoto CPG network, while the 80-dimensional centralized critic operates exclusively during PPO training.}
 \label{fig:dm2_arch}
-\end{figure}
+\end{figure*}
 
-Within this CTDE design, all four legs share a single set of actor parameters $\theta$, consisting of a 1-layer LSTM with 256 hidden units followed by a two-layer ELU Multi-Layer Perceptron (MLP) of widths 256 and 128 mapping the 256-dimensional recurrent feature vector to the 3 local CPG action means. Crucially, weight sharing does not imply state sharing. Our \texttt{SharedLegMemory} module reshapes the packed per-leg input stream across batch and limb axes so that each leg maintains its own strictly separate LSTM hidden and cell state $(h_i^t, c_i^t)$. During execution, altering the observation or hidden state of leg $j$ exerts zero direct neural influence on the policy output of leg $i \neq j$.
+\subsection{Localized Per-Leg Observation Mapping}
 
-During PPO optimization, an asymmetric centralized critic $V_\phi(s^t)$ accesses the full 80-dimensional global observation through a dedicated 1-layer LSTM of width 256 and a $[256, 128]$ ELU MLP, stabilizing Generalized Advantage Estimation (GAE) across coupled whole-body dynamics. Once training concludes, the critic is discarded entirely. Because the shared single-leg actor ingests 31 inputs rather than 80 and produces 3 outputs rather than 12, its exact parameter footprint drops from 446\,348 parameters (346\,112 LSTM plus 100\,236 MLP) in the matched centralized CPG-RL actor to 395\,011 parameters (295\,936 LSTM plus 99\,075 MLP), yielding an 11.5\% reduction in deployable policy weights.
-
-\subsection{Localized Per-Leg Observation Mapping and Morphological Identity}
-
-The centralized CPG-RL baseline constructs an 80-dimensional global state vector aggregating trunk IMU readings, all 12 joint position offsets relative to default posture, all 12 joint velocities, 4 binary foot contacts, 3 velocity commands, 12 previous CPG actions, 28 oscillator variables across all four legs, and 3 normalized CPG geometry parameters. Our \texttt{DM2ObservationMapper} deterministically slices this tensor into four 31-dimensional leg-local vectors without exposing any remote leg's joint angles, velocities, contacts, previous actions, or oscillator states. For leg $i \in \{1, 2, 3, 4\}$, the local observation $o_i^t \in \mathbb{R}^{31}$ is defined as
+Whereas centralized CPG-RL ingests an 80-dimensional concatenation of trunk IMU readings, all 12 joint position offsets and velocities, 4 binary contacts, 3 velocity commands, 12 previous actions, 28 oscillator variables, and 3 normalized CPG geometry parameters, our observation mapper partitions this state into four 31-dimensional leg-local vectors excluding every remote limb variable. For leg $i \in \{1, 2, 3, 4\}$,
 \begin{equation}
 o_i^t = \bigl[\boldsymbol{\omega}_b^t,\; \mathbf{g}_b^t,\; \mathbf{v}_{\mathrm{cmd}}^t,\; \Delta \mathbf{q}_i^t,\; \dot{\mathbf{q}}_i^t,\; c_i^t,\; a_i^{t-1},\; \mathbf{z}_i^t,\; \mathbf{p}_{\mathrm{cpg}},\; \mathbf{e}_i\bigr]^\top,
 \label{eq:local_obs}
 \end{equation}
-where the constituent blocks are partitioned as follows.
+comprising 9 shared trunk features from base angular velocity $\boldsymbol{\omega}_b^t \in \mathbb{R}^3$, projected gravity $\mathbf{g}_b^t \in \mathbb{R}^3$, and commanded velocity $\mathbf{v}_{\mathrm{cmd}}^t = [v_x^{\mathrm{cmd}}, v_y^{\mathrm{cmd}}, \omega_z^{\mathrm{cmd}}]^\top$, 7 local proprioceptive features from joint position offsets $\Delta \mathbf{q}_i^t \in \mathbb{R}^3$, joint velocities $\dot{\mathbf{q}}_i^t \in \mathbb{R}^3$, and binary contact $c_i^t \in \{0, 1\}$, 10 local control and oscillator features from previous action $a_i^{t-1} \in \mathbb{R}^3$ and $\mathbf{z}_i^t = [r_{i,x}, r_{i,y}, \sin\theta_i, \cos\theta_i, \dot{r}_{i,x}, \dot{r}_{i,y}, \dot{\theta}_i]^\top$, 3 normalized CPG geometry priors $\mathbf{p}_{\mathrm{cpg}} = [\bar{g}_c, \bar{g}_p, \bar{h}_r]^\top$, and 2 signed morphological identity coordinates $\mathbf{e}_i \in \{+1, -1\}^2$ encoding front versus rear and left versus right, namely $(+1,+1)$ for FL, $(+1,-1)$ for FR, $(-1,+1)$ for RL, and $(-1,-1)$ for RR.
 
-\begin{itemize}
-    \item \textbf{Shared Trunk Context (9 dims).} Base angular velocity $\boldsymbol{\omega}_b^t \in \mathbb{R}^3$ and projected gravity vector $\mathbf{g}_b^t \in \mathbb{R}^3$ from the central IMU provide global posture awareness, paired with user velocity commands $\mathbf{v}_{\mathrm{cmd}}^t = [v_x^{\mathrm{cmd}}, v_y^{\mathrm{cmd}}, \omega_z^{\mathrm{cmd}}]^\top \in \mathbb{R}^3$.
-    \item \textbf{Local Limb Proprioception (7 dims).} Local joint angle offsets $\Delta \mathbf{q}_i^t \in \mathbb{R}^3$ and joint velocities $\dot{\mathbf{q}}_i^t \in \mathbb{R}^3$ for the hip, thigh, and calf motors of leg $i$, together with binary foot contact indicator $c_i^t \in \{0, 1\}$.
-    \item \textbf{Local Action and Oscillator State (10 dims).} Previous local CPG action $a_i^{t-1} \in \mathbb{R}^3$ and the seven-dimensional local oscillator vector $\mathbf{z}_i^t = [r_{i,x}, r_{i,y}, \sin\theta_i, \cos\theta_i, \dot{r}_{i,x}, \dot{r}_{i,y}, \dot{\theta}_i]^\top$.
-    \item \textbf{CPG Geometry Priors (3 dims).} Normalized episode design parameters $\mathbf{p}_{\mathrm{cpg}} = [\bar{g}_c, \bar{g}_p, \bar{h}_r]^\top \in [-1, 1]^3$ encoding ground clearance, ground penetration, and nominal standing height.
-    \item \textbf{Signed Morphological Leg Identity (2 dims).} A fixed coordinate vector $\mathbf{e}_i \in \{+1, -1\}^2$ encoding longitudinal position (front $+1$ versus rear $-1$) and lateral side (left $+1$ versus right $-1$), specifically $(+1,+1)$ for FL, $(+1,-1)$ for FR, $(-1,+1)$ for RL, and $(-1,-1)$ for RR. This compact cue enables one parameter-shared network to produce asymmetric front-rear pitch compensation and left-right yaw steering without duplicating weights.
-\end{itemize}
+\subsection{Amplitude-Weighted Kuramoto CPG and Analytical IK}
 
-\subsection{Amplitude-Weighted Kuramoto CPG, Pattern Formation, and Closed-Form IK}
-
-Each local leg policy maps its recurrent feature vector into three bounded CPG modulation signals $a_i^t \in [-1, 1]^3$, scaled by an action factor of 0.5 and affinely projected into target sagittal and lateral amplitudes $\boldsymbol{\mu}_i = [\mu_{i,x}, \mu_{i,y}]^\top \in [1.0, 2.0]^2$ and intrinsic angular frequency $\omega_i \in [0, 12\pi]\,\text{rad/s}$, corresponding to stepping frequencies up to 6 Hz. Between consecutive 100 Hz policy updates, the oscillator layer executes ten explicit Euler integration substeps at $\Delta t_{\mathrm{sim}} = 0.001\,\text{s}$.
-
-Oscillator amplitudes $\mathbf{r}_i = [r_{i,x}, r_{i,y}]^\top$ converge smoothly toward commanded targets $\boldsymbol{\mu}_i$ under a critically damped second-order differential equation with convergence factor $a = 150$,
+Each leg policy outputs $a_i^t \in [-1, 1]^3$, scaled by 0.5 and affinely mapped to target amplitudes $\boldsymbol{\mu}_i = [\mu_{i,x}, \mu_{i,y}]^\top \in [1.0, 2.0]^2$ and intrinsic angular frequency $\omega_i \in [0, 12\pi]\,\text{rad/s}$, capping nominal stepping at 6 Hz. Ten explicit Euler substeps integrate the oscillator layer at $\Delta t_{\mathrm{sim}} = 0.001\,\text{s}$ per 100 Hz policy step. Amplitude tracking follows a critically damped second-order law with convergence factor $a = 150$,
 \begin{equation}
 \ddot{\mathbf{r}}_i = a\left(\frac{a}{4}\bigl(\boldsymbol{\mu}_i - \mathbf{r}_i\bigr) - \dot{\mathbf{r}}_i\right),
 \label{eq:amp_dyn}
 \end{equation}
-clipped strictly within $[1.0, 2.0]$ after each integration step to prevent numerical overshoot and abrupt torque spikes. Interlimb phase coordination obeys an amplitude-weighted Kuramoto oscillator network controlled by scalar coupling strength $K \ge 0$,
+clipped strictly within $[1.0, 2.0]$. Interlimb phase synchronization obeys an amplitude-weighted Kuramoto network governed by coupling gain $K \ge 0$,
 \begin{equation}
 \dot{\theta}_i = \omega_i + \frac{K}{2}\sum_{j=1}^{4} \|\mathbf{r}_j\|_1 \sin\bigl(\theta_j - \theta_i - \psi_{ij}\bigr),
 \label{eq:phase_dyn}
 \end{equation}
-where $\|\mathbf{r}_j\|_1 = r_{j,x} + r_{j,y}$ scales neighbor $j$'s synchronizing pull proportionally to its active oscillation amplitude, and $\theta_i$ is wrapped modulo $2\pi$. The target trot phase-bias matrix $\boldsymbol{\psi}$ enforces zero phase offset between diagonal leg pairs FL--RR and FR--RL and $\pi$ radians between adjacent ipsilateral and contralateral pairs, written explicitly as
+where $\|\mathbf{r}_j\|_1 = r_{j,x} + r_{j,y} \in [2.0, 4.0]$ weights neighbor $j$'s synchronizing pull by its active oscillation amplitude and $\boldsymbol{\psi}$ defines a trot phase-bias matrix with zero offset on diagonal pairs FL--RR and FR--RL and $\pm\pi$ on adjacent pairs,
 \begin{equation}
 \boldsymbol{\psi} = \pi
 \begin{bmatrix}
@@ -317,23 +276,22 @@ where $\|\mathbf{r}_j\|_1 = r_{j,x} + r_{j,y}$ scales neighbor $j$'s synchronizi
 \end{bmatrix}.
 \label{eq:phase_bias}
 \end{equation}
-Setting $K = 0$ disables Eq.~\eqref{eq:phase_dyn}'s coupling sum completely, providing a clean uncoupled baseline to quantify how strongly decentralized policies rely on mathematical phase coupling relative to centralized policies.
 
-\begin{figure}[htbp]
+\begin{figure*}[t]
 \centering
-\resizebox{0.93\linewidth}{!}{%
+\resizebox{0.92\textwidth}{!}{%
 \begin{tikzpicture}[
-    node distance=0.8cm and 1.15cm,
-    blk/.style={draw, rectangle, rounded corners, minimum width=2.7cm, minimum height=0.95cm, align=center, font=\small, thick},
+    node distance=0.75cm and 1.1cm,
+    blk/.style={draw, rectangle, rounded corners, minimum width=2.7cm, minimum height=0.9cm, align=center, font=\small, thick},
     sens/.style={blk, fill=green!10},
     net/.style={blk, fill=blue!8},
-    cpg/.style={draw, circle, minimum size=1.7cm, align=center, font=\small, fill=orange!15, thick},
+    cpg/.style={draw, circle, minimum size=1.65cm, align=center, font=\small, fill=orange!15, thick},
     outb/.style={blk, fill=red!10},
     arr/.style={-Latex, thick}
 ]
     \node[sens] (obs) {Local Obs $o_i^t \in \mathbb{R}^{31}$\\Trunk IMU, $\Delta\mathbf{q}_i, \dot{\mathbf{q}}_i, c_i, \mathbf{z}_i, \mathbf{e}_i$};
-    \node[net, below=0.8cm of obs] (pol) {Shared Leg Actor $\pi_\theta$\\Isolated LSTM $(h_i^t,c_i^t)$ + MLP};
-    \node[cpg, below=0.9cm of pol] (osc) {Oscillator $i$\\$\mathbf{r}_i, \theta_i$};
+    \node[net, below=0.7cm of obs] (pol) {Shared Leg Actor $\pi_\theta$\\Isolated LSTM $(h_i^t,c_i^t)$ + MLP};
+    \node[cpg, below=0.8cm of pol] (osc) {Oscillator $i$\\$\mathbf{r}_i, \theta_i$};
     \node[cpg, left=1.85cm of osc, fill=gray!18, dashed] (nbr) {Neighbors\\$\mathbf{r}_j, \theta_j$};
     \node[blk, right=1.3cm of osc, fill=orange!8] (pf) {Pattern Formation\\$(x_i, y_i, z_i)$};
     \node[blk, right=1.1cm of pf, fill=blue!5] (ik) {Analytical IK\\Unitree A1 Links};
@@ -345,137 +303,155 @@ Setting $K = 0$ disables Eq.~\eqref{eq:phase_dyn}'s coupling sum completely, pro
     \draw[arr] (osc) -- node[above, font=\scriptsize] {$\mathbf{r}_i, \theta_i$} (pf);
     \draw[arr] (pf) -- node[above, font=\scriptsize] {$\mathbf{x}_{d,i}$} (ik);
     \draw[arr] (ik) -- node[above, font=\scriptsize] {$\mathbf{q}_{d,i}$} (pd);
-    \draw[arr, dashed] (osc.south) -- ++(0,-0.55) -| node[pos=0.25, below, font=\scriptsize] {Local Oscillator Feedback $\mathbf{z}_i^t$} ($(obs.west)+(-0.85,0)$) |- (obs.west);
+    \draw[arr, dashed] (osc.south) -- ++(0,-0.55) -| node[pos=0.25, below, font=\scriptsize] {Local Oscillator Feedback $\mathbf{z}_i^t$} ($(obs.west)+(-0.95,0)$) |- (obs.west);
 \end{tikzpicture}%
 }
-\caption{Autonomous single-leg control module for leg $i$ within DM\textsuperscript{2}-CPG-RL. The shared recurrent actor updates its isolated hidden state from the 31-dimensional local observation to modulate local CPG targets, while phase coupling, pattern formation, analytical IK, and PD torque tracking execute at 1000 Hz.}
+\caption{Autonomous single-leg module for leg $i$ within DM\textsuperscript{2}-CPG-RL. The shared actor updates its isolated hidden state from local observations at 100 Hz, while Kuramoto coupling, pattern formation, analytical IK, and PD control execute at 1000 Hz.}
 \label{fig:single_leg_module}
-\end{figure}
+\end{figure*}
 
-As shown in Fig.~\ref{fig:single_leg_module}, the pattern formation layer transforms $(\mathbf{r}_i, \theta_i)$ into desired Cartesian foot positions $(x_i, y_i, z_i)$ in each leg's hip frame. Defining the rescaled amplitude $f(\mathbf{r}_i) = 2(\mathbf{r}_i - 1.0) - 1.0 \in [-1, 1]^2$, maximum step half-length $L_{\max} = 0.15\,\text{m}$, and Unitree A1 hip lateral offset $l_{\mathrm{hip}} = 0.0838\,\text{m}$ with lateral sign $s_i = -1$ for left legs and $+1$ for right legs, desired foot coordinates follow
+As shown in Fig.~\ref{fig:single_leg_module}, pattern formation maps $(\mathbf{r}_i, \theta_i)$ into hip-frame foot targets $(x_i, y_i, z_i)$. Defining $f(\mathbf{r}_i) = 2(\mathbf{r}_i - 1.0) - 1.0 \in [-1, 1]^2$, maximum step half-length $L_{\max} = 0.15\,\text{m}$, and Unitree A1 hip offset $l_{\mathrm{hip}} = 0.0838\,\text{m}$ with lateral sign $s_i = -1$ for left legs and $+1$ for right legs,
 \begin{align}
 x_i &= -L_{\max}\, f(r_{i,x}) \cos\theta_i, \label{eq:pf_x}\\
 y_i &= L_{\max}\, f(r_{i,y}) \cos\theta_i + s_i\, l_{\mathrm{hip}}, \label{eq:pf_y}\\
 z_i &= -h_r + d(\theta_i)\sin\theta_i, \label{eq:pf_z}
 \end{align}
-where $d(\theta_i) = g_c$ during the swing phase when $\sin\theta_i > 0$ and $d(\theta_i) = g_p$ during the stance phase otherwise. During training, episode parameters are sampled uniformly over $g_c \in [0.07, 0.12]\,\text{m}$, $g_p \in [0.0, 0.02]\,\text{m}$, and $h_r \in [0.22, 0.32]\,\text{m}$ so the shared policy learns to adapt across varied stance heights and ground clearances.
-
-Finally, closed-form analytical inverse kinematics converts $(x_i, y_i, z_i)$ into joint position targets $\mathbf{q}_{d,i} = [q_{d,i}^{\mathrm{hip}}, q_{d,i}^{\mathrm{thigh}}, q_{d,i}^{\mathrm{calf}}]^\top$ using Unitree A1 link lengths $l_{\mathrm{thigh}} = l_{\mathrm{calf}} = 0.213\,\text{m}$. Letting $D_i = \mathrm{clip}\bigl((y_i^2 + z_i^2 - l_{\mathrm{hip}}^2 + x_i^2 - l_{\mathrm{thigh}}^2 - l_{\mathrm{calf}}^2)/(2 l_{\mathrm{thigh}} l_{\mathrm{calf}}), -1, 1\bigr)$ and $\rho_i = \sqrt{\max(y_i^2 + z_i^2 - l_{\mathrm{hip}}^2, 0)}$, the calf, hip, and thigh joint targets satisfy
+where $d(\theta_i) = g_c$ during swing when $\sin\theta_i > 0$ and $d(\theta_i) = g_p$ during stance otherwise, with episode randomization over $g_c \in [0.07, 0.12]\,\text{m}$, $g_p \in [0.0, 0.02]\,\text{m}$, and $h_r \in [0.22, 0.32]\,\text{m}$. Closed-form Unitree A1 inverse kinematics with $l_{\mathrm{thigh}} = l_{\mathrm{calf}} = 0.213\,\text{m}$, $D_i = \mathrm{clip}\bigl((y_i^2 + z_i^2 - l_{\mathrm{hip}}^2 + x_i^2 - l_{\mathrm{thigh}}^2 - l_{\mathrm{calf}}^2)/(2 l_{\mathrm{thigh}} l_{\mathrm{calf}}), -1, 1\bigr)$, and $\rho_i = \sqrt{\max(y_i^2 + z_i^2 - l_{\mathrm{hip}}^2, 0)}$ computes target angles
 \begin{align}
 q_{d,i}^{\mathrm{calf}} &= \operatorname{atan2}\!\left(-\sqrt{1 - D_i^2},\; D_i\right), \\
 q_{d,i}^{\mathrm{hip}} &= \operatorname{atan2}(z_i, y_i) + \operatorname{atan2}(\rho_i, s_i l_{\mathrm{hip}}), \\
-q_{d,i}^{\mathrm{thigh}} &= \operatorname{atan2}(-x_i, \rho_i) - \operatorname{atan2}\!\left(l_{\mathrm{calf}}\sin q_{d,i}^{\mathrm{calf}},\; l_{\mathrm{thigh}} + l_{\mathrm{calf}}\cos q_{d,i}^{\mathrm{calf}}\right).
+q_{d,i}^{\mathrm{thigh}} &= \operatorname{atan2}(-x_i, \rho_i) - \operatorname{atan2}\!\left(l_{\mathrm{calf}}\sin q_{d,i}^{\mathrm{calf}},\; l_{\mathrm{thigh}} + l_{\mathrm{calf}}\cos q_{d,i}^{\mathrm{calf}}\right),
 \end{align}
-Joint PD actuators track $\mathbf{q}_{d,i}$ at 1000 Hz with proportional gain $K_p = 100.0$ and derivative gain $K_d = 2.0$.
+tracked at 1000 Hz by explicit DC motor PD actuators with $K_p = 100.0$ and $K_d = 2.0$.
 
-\subsection{Multi-Agent CTDE PPO Optimization and Reward Design}
+\subsection{Multi-Agent PPO Optimization and Dual-Frequency Execution}
 
-To ensure a strictly controlled comparison between centralized and decentralized architectures, both CPG-RL and DM\textsuperscript{2}-CPG-RL are trained with an identical five-term global reward function,
+Both centralized CPG-RL and DM\textsuperscript{2}-CPG-RL optimize an identical five-term global reward function,
 \begin{equation}
-r_t = w_{xy}\exp\!\left(-\frac{\|\mathbf{v}_{xy}^{\mathrm{cmd}} - \mathbf{v}_{xy}^t\|^2}{0.25}\right) + w_{\omega}\exp\!\left(-\frac{(\omega_z^{\mathrm{cmd}} - \omega_z^t)^2}{0.25}\right) + w_z (v_z^t)^2 + w_{\mathrm{ang}}\|\boldsymbol{\omega}_{xy}^t\|^2 + w_{\mathrm{pow}}\sum_{k=1}^{12}|\tau_k^t \dot{q}_k^t|,
+r_t = w_{xy}e^{-\frac{\|\mathbf{v}_{xy}^{\mathrm{cmd}} - \mathbf{v}_{xy}^t\|^2}{0.25}} + w_{\omega}e^{-\frac{(\omega_z^{\mathrm{cmd}} - \omega_z^t)^2}{0.25}} + w_z (v_z^t)^2 + w_{\mathrm{ang}}\|\boldsymbol{\omega}_{xy}^t\|^2 + w_{\mathrm{pow}}\sum_{k=1}^{12}|\tau_k^t \dot{q}_k^t|,
 \label{eq:reward}
 \end{equation}
-where $w_{xy} = 2.0$ rewards planar linear velocity tracking, $w_{\omega} = 1.0$ rewards yaw-rate tracking, $w_z = -2.0$ penalizes vertical trunk bouncing, $w_{\mathrm{ang}} = -0.05$ damps roll and pitch angular velocity oscillations, and $w_{\mathrm{pow}} = -0.001$ penalizes total mechanical actuator power to discourage jittery high-energy motions. Auxiliary heuristic shaping terms such as action-rate, foot-air-time, joint-acceleration, and flat-orientation penalties are explicitly set to zero so that all emergent gait regularity stems directly from the CPG oscillator layer and decentralized architecture.
-
-Policy optimization employs recurrent PPO with empirical observation normalization and adaptive KL learning-rate scheduling targeting $\mathrm{KL}_{\mathrm{target}} = 0.01$. Given probability ratio $\rho_t(\theta) = \pi_\theta(\mathbf{a}^t \mid \mathbf{o}^t, \mathbf{h}^t) / \pi_{\theta_{\mathrm{old}}}(\mathbf{a}^t \mid \mathbf{o}^t, \mathbf{h}^t)$ evaluated over the factorized four-leg Gaussian distribution $\pi_\theta(\mathbf{a}^t \mid \mathbf{o}^t, \mathbf{h}^t) = \prod_{i=1}^4 \mathcal{N}\bigl(a_i^t;\; \mu_\theta(o_i^t, h_i^t, c_i^t),\, \sigma_i^2\bigr)$ and GAE advantage $\hat{A}^t$ computed from the centralized critic $V_\phi(s^t)$, the clipped surrogate objective maximizes
+with $w_{xy} = 2.0$, $w_{\omega} = 1.0$, $w_z = -2.0$, $w_{\mathrm{ang}} = -0.05$, and $w_{\mathrm{pow}} = -0.001$, setting all auxiliary heuristic shaping penalties to zero. Recurrent PPO maximizes the clipped objective
 \begin{equation}
-\mathcal{L}^{\mathrm{CLIP}}(\theta) = \hat{\mathbb{E}}_t\!\left[\min\!\Bigl(\rho_t(\theta)\hat{A}^t,\; \operatorname{clip}\bigl(\rho_t(\theta), 1-\epsilon, 1+\epsilon\bigr)\hat{A}^t\Bigr)\right] + c_{\mathrm{ent}}\,\mathcal{H}\!\bigl(\pi_\theta(\cdot \mid \mathbf{o}^t, \mathbf{h}^t)\bigr),
+\mathcal{L}^{\mathrm{CLIP}}(\theta) = \hat{\mathbb{E}}_t\!\left[\min\!\Bigl(\rho_t(\theta)\hat{A}^t,\; \operatorname{clip}\bigl(\rho_t(\theta), 1-\epsilon, 1+\epsilon\bigr)\hat{A}^t\Bigr)\right] + c_{\mathrm{ent}}\,\mathcal{H}\!\bigl(\pi_\theta\bigr),
 \label{eq:ppo}
 \end{equation}
-with clip parameter $\epsilon = 0.2$ and entropy coefficient $c_{\mathrm{ent}} = 0.002$. Algorithm~\ref{alg:ctde_ppo} details the complete CTDE recurrent training pipeline.
+over factorized leg Gaussian policies with $\epsilon = 0.2$, $c_{\mathrm{ent}} = 0.002$, and adaptive KL targeting $0.01$. Algorithms~\ref{alg:ctde_ppo} and \ref{alg:dm2_exec} along with Fig.~\ref{fig:dual_freq} detail training and dual-frequency runtime execution.
 
-\begin{algorithm}[htbp]
-\caption{Multi-Agent CTDE Recurrent PPO Training for DM\textsuperscript{2}-CPG-RL}
+\begin{algorithm}[t]
+\caption{CTDE Recurrent PPO Training for DM\textsuperscript{2}-CPG-RL}
 \label{alg:ctde_ppo}
 \begin{algorithmic}[1]
-\Require Number of parallel environments $E = 4096$, rollout horizon $T_r = 48$, iterations $N_{\mathrm{iter}} = 1000$, coupling $K$
-\State Initialize shared per-leg actor weights $\theta$, centralized critic weights $\phi$, and empirical normalizers
-\State Initialize four isolated actor LSTM states $(h_i, c_i)$ and centralized critic LSTM state $(h_c, c_c)$ per environment
-\For{iteration $= 1, 2, \dots, N_{\mathrm{iter}}$}
-    \State Reset trajectory rollout buffer $\mathcal{B}$
-    \For{rollout step $t = 1, 2, \dots, T_r$}
-        \State Obtain centralized global state $s^t \in \mathbb{R}^{E \times 80}$ and map to per-leg local observations $\{o_i^t\}_{i=1}^4 \in \mathbb{R}^{E \times 4 \times 31}$
-        \For{each leg $i \in \{1, 2, 3, 4\}$ in parallel batch}
-            \State Advance isolated recurrent state $(u_i^t, h_i, c_i) \gets \mathrm{LSTM}_\theta(o_i^t, h_i, c_i)$
-            \State Sample local CPG action $a_i^t \sim \mathcal{N}\bigl(\mathrm{MLP}_\theta(u_i^t),\, \sigma_i^2\bigr)$
+\Require Parallel envs $E=4096$, rollout $T_r=48$, iterations $N_{\mathrm{iter}}=1000$, coupling $K$
+\State Initialize shared leg actor $\theta$, centralized critic $\phi$, and isolated actor LSTM states $(h_i, c_i)$
+\For{iteration $= 1, \dots, N_{\mathrm{iter}}$}
+    \State Reset rollout buffer $\mathcal{B}$
+    \For{step $t = 1, \dots, T_r$}
+        \State Map global $s^t \in \mathbb{R}^{E \times 80}$ to local $\{o_i^t\}_{i=1}^4 \in \mathbb{R}^{E \times 4 \times 31}$
+        \For{each leg $i \in \{1, 2, 3, 4\}$ in parallel}
+            \State $(u_i^t, h_i, c_i) \gets \mathrm{LSTM}_\theta(o_i^t, h_i, c_i)$
+            \State Sample $a_i^t \sim \mathcal{N}\bigl(\mathrm{MLP}_\theta(u_i^t), \sigma_i^2\bigr)$
         \EndFor
-        \State Evaluate centralized value $V_\phi(s^t)$ using global critic memory $(h_c, c_c)$
-        \State Execute 10 physics substeps at 1000 Hz integrating Eqs.~\eqref{eq:amp_dyn}--\eqref{eq:pf_z}, analytical IK, and PD control
-        \State Compute shared global reward $r_t$ via Eq.~\eqref{eq:reward} and reset recurrent states on done flags
-        \State Append transition $\bigl(\{o_i^t\}, s^t, \{a_i^t\}, r_t, \mathrm{done}_t\bigr)$ to $\mathcal{B}$
+        \State Compute centralized value $V_\phi(s^t)$ using global critic LSTM
+        \State Step physics 10 times at 1000 Hz via Eqs.~\eqref{eq:amp_dyn}--\eqref{eq:pf_z}, IK, and PD
+        \State Compute reward $r_t$ via Eq.~\eqref{eq:reward} and store transition in $\mathcal{B}$
     \EndFor
-    \State Compute GAE advantages $\hat{A}^t$ and discounted returns $R^t$ over $\mathcal{B}$ with $\gamma = 0.99$ and $\lambda = 0.95$
+    \State Compute GAE advantages $\hat{A}^t$ with $\gamma=0.99$ and $\lambda=0.95$
     \For{epoch $= 1, \dots, 5$ and mini-batch $b = 1, \dots, 4$}
-        \State Update shared actor $\theta$ by maximizing clipped surrogate $\mathcal{L}^{\mathrm{CLIP}}(\theta)$ in Eq.~\eqref{eq:ppo}
-        \State Update centralized critic $\phi$ by minimizing clipped value MSE loss with gradient norm clipping $1.0$
-        \State Adapt learning rate according to empirical KL divergence against $\mathrm{KL}_{\mathrm{target}} = 0.01$
+        \State Update $\theta$ via Eq.~\eqref{eq:ppo} and $\phi$ via clipped value MSE loss
+        \State Adapt learning rate against $\mathrm{KL}_{\mathrm{target}} = 0.01$
     \EndFor
 \EndFor
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Dual-Frequency Execution Loop, Edge Complexity, and Sim-to-Real Considerations}
-
-Fig.~\ref{fig:dual_freq} and Algorithm~\ref{alg:dm2_exec} summarize the runtime deployment loop. Decoupling the 100 Hz decentralized recurrent policy from the 1000 Hz oscillator integration, inverse kinematics, and joint PD loops keeps real-time control tractable while guaranteeing smooth continuous joint trajectories between policy queries.
-
-\begin{figure}[htbp]
-\centering
-\resizebox{0.88\linewidth}{!}{%
-\begin{tikzpicture}[
-    node distance=1.0cm and 1.5cm,
-    hi/.style={draw, rectangle, rounded corners, minimum width=3.6cm, minimum height=1.0cm, align=center, fill=blue!10, font=\small, thick},
-    lo/.style={draw, rectangle, rounded corners, minimum width=3.4cm, minimum height=1.0cm, align=center, fill=orange!14, font=\small, thick},
-    hw/.style={draw, rectangle, minimum width=3.8cm, minimum height=0.95cm, align=center, fill=gray!18, font=\small, thick},
-    arr/.style={-Latex, thick}
-]
-    \node[hi] (drl) {4$\times$ Isolated Leg Policies $\pi_\theta$\\(100 Hz, $\Delta t_{\mathrm{pol}} = 0.01$ s)};
-    \node[lo, below=1.0cm of drl] (cpg) {Kuramoto CPG + Pattern Form.\\+ Analytical IK (1000 Hz)};
-    \node[lo, fill=red!10, right=1.6cm of cpg] (pd) {Joint PD Controllers\\($K_p = 100, K_d = 2$, 1000 Hz)};
-    \node[hw, below=1.0cm of $(cpg.south)!0.5!(pd.south)$] (rob) {Unitree A1 Quadruped Physics / Hardware};
-
-    \draw[arr] (drl) -- node[right, font=\scriptsize] {$(\mu_{i,x}, \mu_{i,y}, \omega_i)$} (cpg);
-    \draw[arr] (cpg) -- node[above, font=\scriptsize] {$\mathbf{q}_{d,i}$} (pd);
-    \draw[arr] (pd.south) |- node[pos=0.75, above, font=\scriptsize] {Torques $\boldsymbol{\tau}_i$} (rob.east);
-    \draw[arr, dashed] (rob.west) -- ++(-2.1,0) |- node[pos=0.25, left, font=\scriptsize, align=right] {Trunk IMU $\boldsymbol{\omega}_b, \mathbf{g}_b$\\Local $\Delta\mathbf{q}_i, \dot{\mathbf{q}}_i, c_i$} (drl.west);
-    \draw[arr, dashed] (cpg.west) -- ++(-0.9,0) |- node[pos=0.25, left, font=\scriptsize] {$\mathbf{z}_i^t$} (drl.west);
-    \draw[arr, dashed] (rob.north east) ++(-0.6,0) -- ++(0,0.45) -| node[pos=0.7, right, font=\scriptsize] {$\mathbf{q}_i, \dot{\mathbf{q}}_i$} (pd.south);
-\end{tikzpicture}%
-}
-\caption{Dual-frequency execution hierarchy of DM\textsuperscript{2}-CPG-RL. Four isolated recurrent leg policies execute at 100 Hz while Kuramoto phase integration, analytical IK, and PD torque loops run ten times faster at 1000 Hz.}
-\label{fig:dual_freq}
-\end{figure}
-
-\begin{algorithm}[htbp]
-\caption{Decentralized Dual-Frequency Runtime Execution of DM\textsuperscript{2}-CPG-RL}
+\begin{algorithm}[t]
+\caption{Dual-Frequency Execution of DM\textsuperscript{2}-CPG-RL}
 \label{alg:dm2_exec}
 \begin{algorithmic}[1]
-\Require Deployed shared actor weights $\theta$ (critic discarded), coupling strength $K$, phase-bias matrix $\boldsymbol{\psi}$
-\State Initialize isolated leg LSTM states $(h_i^0, c_i^0) \gets \mathbf{0}$ and oscillator states $(\mathbf{r}_i, \theta_i)$ for $i \in \{1, 2, 3, 4\}$
-\For{policy step $t = 0, 1, \dots, T-1$ at 100 Hz}
-    \For{each leg $i \in \{1, 2, 3, 4\}$ independently (parallelizable across CPU/edge threads)}
-        \State Assemble local proprioceptive and oscillator vector $o_i^t \in \mathbb{R}^{31}$ via Eq.~\eqref{eq:local_obs}
-        \State Update isolated leg memory $(u_i^t, h_i^{t+1}, c_i^{t+1}) \gets \mathrm{LSTM}_\theta(o_i^t, h_i^t, c_i^t)$
-        \State Compute deterministic local action $a_i^t \gets \mathrm{MLP}_\theta(u_i^t)$ and scale into $(\boldsymbol{\mu}_i, \omega_i)$
+\Require Deployed shared actor $\theta$, coupling $K$, phase-bias matrix $\boldsymbol{\psi}$
+\State Initialize $(h_i^0, c_i^0) \gets \mathbf{0}$ and oscillator states $(\mathbf{r}_i, \theta_i)$ for $i \in \{1, 2, 3, 4\}$
+\For{policy step $t = 0, \dots, T-1$ at 100 Hz}
+    \For{each leg $i \in \{1, 2, 3, 4\}$ independently}
+        \State Assemble $o_i^t \in \mathbb{R}^{31}$ via Eq.~\eqref{eq:local_obs}
+        \State $(u_i^t, h_i^{t+1}, c_i^{t+1}) \gets \mathrm{LSTM}_\theta(o_i^t, h_i^t, c_i^t)$
+        \State Compute $a_i^t \gets \mathrm{MLP}_\theta(u_i^t)$ and map to $(\boldsymbol{\mu}_i, \omega_i)$
     \EndFor
     \For{physics substep $m = 1, \dots, 10$ at 1000 Hz}
-        \State Integrate amplitude convergence Eq.~\eqref{eq:amp_dyn} and amplitude-weighted Kuramoto coupling Eq.~\eqref{eq:phase_dyn}
-        \State Map $(\mathbf{r}_i, \theta_i)$ via Eqs.~\eqref{eq:pf_x}--\eqref{eq:pf_z} and solve closed-form Unitree A1 IK for $\mathbf{q}_{d,i}$
-        \State Command joint PD torques $\boldsymbol{\tau}_i = K_p(\mathbf{q}_{d,i} - \mathbf{q}_i) - K_d\dot{\mathbf{q}}_i$
+        \State Integrate Eqs.~\eqref{eq:amp_dyn} and \eqref{eq:phase_dyn}
+        \State Map Eqs.~\eqref{eq:pf_x}--\eqref{eq:pf_z}, solve IK for $\mathbf{q}_{d,i}$, apply PD torques $\boldsymbol{\tau}_i$
     \EndFor
 \EndFor
 \end{algorithmic}
 \end{algorithm}
 
-From a deployment and sim-to-real perspective, our training pipeline incorporates physical domain randomization directly matched to real-world hardware uncertainty \cite{carpentier2021recent, hwangbo2019learning}. Specifically, every training environment randomizes static ground friction across $[0.8, 1.2]$, dynamic friction across $[0.6, 1.0]$, added trunk payload mass across $[-1.0, 3.0]\,\text{kg}$, and per-link mass scaling across $[0.9, 1.1]$, alongside randomized episode height and ground clearance targets. Because each leg actor shares a compact 395\,011-parameter network and executes independently without cross-leg tensor synchronization, the four 31-dimensional forward passes can be evaluated either as a batched $[4, 31]$ matrix multiply on an embedded GPU or distributed across four separate microcontroller or CPU cores within strict 10 ms real-time budgets. Equally critical for field reliability, isolating each leg's recurrent state ensures that mechanical binding or gear seizure on one leg cannot corrupt the memory states of the remaining three healthy legs.
+\begin{figure*}[t]
+\centering
+\resizebox{0.82\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=1.0cm and 1.8cm,
+    hi/.style={draw, rectangle, rounded corners, minimum width=3.9cm, minimum height=0.95cm, align=center, fill=blue!10, font=\small, thick},
+    lo/.style={draw, rectangle, rounded corners, minimum width=3.6cm, minimum height=0.95cm, align=center, fill=orange!14, font=\small, thick},
+    hw/.style={draw, rectangle, minimum width=4.3cm, minimum height=0.9cm, align=center, fill=gray!18, font=\small, thick},
+    arr/.style={-Latex, thick}
+]
+    \node[hi] (drl) {4$\times$ Isolated Leg Policies $\pi_\theta$\\100 Hz, $\Delta t_{\mathrm{pol}} = 0.01$ s};
+    \node[lo, below=0.95cm of drl] (cpg) {Kuramoto CPG + Pattern Form.\\+ Analytical IK (1000 Hz)};
+    \node[lo, fill=red!10, right=1.8cm of cpg] (pd) {Explicit DC Motor PD\\$K_p = 100, K_d = 2$ (1000 Hz)};
+    \node[hw, below=1.05cm of $(cpg.south)!0.5!(pd.south)$] (rob) {Unitree A1 Quadruped Physics / Hardware};
+
+    \draw[arr] (drl) -- node[right, font=\scriptsize, fill=white, inner sep=1.5pt] {$(\mu_{i,x}, \mu_{i,y}, \omega_i)$} (cpg);
+    \draw[arr] (cpg) -- node[above, font=\scriptsize] {$\mathbf{q}_{d,i}$} (pd);
+    \draw[arr] (pd.south) |- node[pos=0.28, right, font=\scriptsize, fill=white, inner sep=1.5pt] {Torques $\boldsymbol{\tau}_i$} (rob.east);
+    \draw[arr, dashed] (rob.west) -- ++(-3.1,0) |- node[pos=0.26, left, font=\scriptsize, align=right, fill=white, inner sep=1.5pt] {Trunk IMU $\boldsymbol{\omega}_b, \mathbf{g}_b$\\Local $\Delta\mathbf{q}_i, \dot{\mathbf{q}}_i, c_i$} (drl.west);
+    \draw[arr, dashed] (cpg.west) -- ++(-1.1,0) |- node[pos=0.25, left, font=\scriptsize, fill=white, inner sep=1.5pt] {$\mathbf{z}_i^t$} (drl.west);
+    \draw[arr, dashed] (rob.north east) ++(-0.55,0) |- ($(pd.south)+(0.8,-0.45)$) -- ($(pd.south)+(0.8,0)$) node[midway, right, font=\scriptsize, fill=white, inner sep=1.2pt] {$\mathbf{q}_i, \dot{\mathbf{q}}_i$};
+\end{tikzpicture}%
+}
+\caption{Dual-frequency execution hierarchy of DM\textsuperscript{2}-CPG-RL. Four isolated leg policies run at 100 Hz while Kuramoto integration, analytical IK, and explicit DC motor PD loops execute ten times faster at 1000 Hz.}
+\label{fig:dual_freq}
+\end{figure*}
+
+\subsection{Theoretical Analysis of Fault Isolation and Coupling Trade-Offs}
+\label{sec:theory}
+
+To clarify why isolated recurrent states prevent cascading joint-lock collapse while inducing a non-monotonic sensitivity to coupling gain $K$, we state two structural properties of DM\textsuperscript{2}-CPG-RL.
+
+\begin{proposition}[Strict Neural Fault Isolation and Bounded Indirect Coupling]
+\label{prop:isolation}
+Let $o_{j,\mathrm{loc}}^\tau = [\Delta\mathbf{q}_j^\tau, \dot{\mathbf{q}}_j^\tau, c_j^\tau, a_j^{\tau-1}, \mathbf{z}_j^\tau]^\top$ denote the limb-local sensory and oscillator channels of leg $j$. At any deployment step $t \ge 0$, for every healthy limb $i \neq j$ and all prior times $\tau \le t$, the direct policy sensitivity vanishes identically,
+\begin{equation}
+\frac{\partial a_i^t}{\partial o_{j,\mathrm{loc}}^\tau} = \mathbf{0}, \qquad \frac{\partial (h_i^t, c_i^t)}{\partial o_{j,\mathrm{loc}}^\tau} = \mathbf{0}.
+\label{eq:zero_sens}
+\end{equation}
+Consequently, any unmodeled anomaly confined to leg $j$ influences healthy leg $i$ exclusively through two physically regularized channels, namely the low-dimensional trunk IMU state $(\boldsymbol{\omega}_b^t, \mathbf{g}_b^t)$ and the Kuramoto phase-coupling term in Eq.~\eqref{eq:phase_dyn}, whose instantaneous angular-rate perturbation from leg $j$ is uniformly bounded by
+\begin{equation}
+\left|\frac{K}{2}\|\mathbf{r}_j\|_1 \sin\bigl(\theta_j - \theta_i - \psi_{ij}\bigr)\right| \le 2K.
+\label{eq:bounded_pull}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+By Eq.~\eqref{eq:local_obs}, $o_i^\tau$ excludes all components of $o_{j,\mathrm{loc}}^\tau$ for $i \neq j$. Because \texttt{SharedLegMemory} maintains separate recurrent states $(h_i^t, c_i^t) = \mathrm{LSTM}_\theta(o_i^t, h_i^{t-1}, c_i^{t-1})$ initialized independently at $t=0$, induction over $\tau = 0, \dots, t$ yields Eq.~\eqref{eq:zero_sens}. Moreover, amplitude clipping in Eq.~\eqref{eq:amp_dyn} guarantees $r_{j,x}, r_{j,y} \in [1.0, 2.0]$, giving $\|\mathbf{r}_j\|_1 \le 4.0$ and $|\sin(\cdot)| \le 1$, which immediately implies Eq.~\eqref{eq:bounded_pull}.
+\end{proof}
+
+Proposition~\ref{prop:isolation} explains the sharp divergence between mechanical jamming and mild encoder noise. Under an out-of-distribution mechanical jam or large $+3.0$ rad encoder bias on leg $j$, a centralized LSTM maps $o_{j,\mathrm{loc}}^t$ directly through unbounded input weights into the shared global hidden state, corrupting actions on all four legs simultaneously. Under DM\textsuperscript{2}-CPG-RL, the three healthy memories stay strictly inside their nominal training distribution and respond smoothly to physical trunk tilt via $(\boldsymbol{\omega}_b^t, \mathbf{g}_b^t)$. Conversely, under mild zero-mean noise that remains inside the training support, centralized cross-leg observation can exploit correlated healthy limbs to implicitly filter the single noisy channel, whereas leg $j$'s isolated policy lacks access to neighbor joint states.
+
+\begin{proposition}[Synchronization Versus Local Compliance Trade-Off]
+\label{prop:coupling}
+Consider any pair of legs $(i, j)$ in Eq.~\eqref{eq:phase_dyn} with desired phase bias $\psi_{ij}$ and instantaneous frequency mismatch $\Delta\omega_{ij} = \omega_i - \omega_j$ produced by independent leg policies. In the uncoupled limit $K = 0$, zero restoring torque exists against phase error $e_{ij} = \theta_i - \theta_j + \psi_{ij}$, allowing arbitrary drift under asymmetric impacts or limb failure. For $K > 0$, phase locking across a pair requires $|\Delta\omega_{ij}| \le K\bar{r}$, where $\bar{r} = \frac{1}{2}(\|\mathbf{r}_i\|_1 + \|\mathbf{r}_j\|_1) \in [2, 4]$, so the effective local phase-deviation headroom of a leg adapting to uneven ground scales inversely with $K$ as $|\Delta e_{ij}| \approx |\Delta\omega_{ij}| / (K\bar{r})$.
+\end{proposition}
+
+Proposition~\ref{prop:coupling} directly predicts a non-monotonic operating optimum in $K$. At $K=0$, decentralized legs drift out of trot coherence under disturbances or knee locking, inflating trunk angular jitter and reducing fault survival. Intermediate coupling at $K \in \{1, 2\}$ provides restoring torque strong enough to stabilize interlimb phasing and reorganize three-legged support after jamming while leaving sufficient phase headroom $|\Delta e_{ij}|$ for local terrain yielding. At excessive coupling $K=4$, the upper bound $2K = 8\,\text{rad/s}$ per neighbor stiffens global synchronization, impeding local leg compliance on 6 cm terrain steps and transmitting stronger phase drag from a jammed limb to healthy neighbors.
 
 \section{Experiments}
 \label{sec:experiments}
 
-\subsection{Experimental Protocol, Implementation Details, and Evaluation Metrics}
+\subsection{Experimental Protocol and Metrics}
 
-All training and evaluation experiments execute on the Unitree A1 quadruped inside NVIDIA Isaac Lab using PhysX rigid-body physics at 1000 Hz with control decimation of 10, yielding a 100 Hz policy loop. Every flat-terrain configuration for both centralized CPG-RL and DM\textsuperscript{2}-CPG-RL is trained from scratch for 1000 PPO iterations across 4096 parallel environments with 48 rollout steps per environment, corresponding to 196.61 million environment transitions per model. To guarantee statistical rigor across random initializations, each of the four coupling settings $K \in \{0.0, 1.0, 2.0, 4.0\}$ is trained independently across three seeds 42, 43, and 44, producing 24 flat-trained policies. We further train three reference complex-terrain benchmarks on seed 42, namely CPG-Rough with rough-terrain curricula, CPG-Stairs with stair-climbing curricula, and Direct-RL operating directly in joint position space, bringing the total to 27 trained models. Complete verified hyperparameters matching the released codebase appear in Table~\ref{tab:hyperparams}.
+All models are trained and evaluated on the Unitree A1 quadruped in NVIDIA Isaac Lab with PhysX dynamics at 1000 Hz and control decimation of 10, yielding a 100 Hz policy loop. Every flat-terrain configuration for centralized CPG-RL and DM\textsuperscript{2}-CPG-RL is trained from scratch for 1000 PPO iterations across 4096 parallel environments and 48 rollout steps, totaling 196.61 million transitions per model. Each coupling strength $K \in \{0.0, 1.0, 2.0, 4.0\}$ is trained independently across seeds 42, 43, and 44 to form 24 flat models, supplemented by three reference complex-terrain models on seed 42 for 27 trained models overall. Startup domain randomization varies static friction over $[0.8, 1.2]$, dynamic friction over $[0.6, 1.0]$, added trunk mass over $[-1.0, 3.0]\,\text{kg}$, and link mass scaling over $[0.9, 1.1]$. Complete verified settings appear in Table~\ref{tab:hyperparams}.
 
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
 \caption{Verified Environment, CPG, Architecture, Reward, and PPO Hyperparameters Across All Experiments}
 \label{tab:hyperparams}
@@ -485,57 +461,52 @@ All training and evaluation experiments execute on the Unitree A1 quadruped insi
 \midrule
 \multirow{5}{*}{Simulation \& Control}
  & Physics / Policy Frequency & 1000 Hz / 100 Hz (decimation 10) \\
- & Joint PD Gains ($K_p$, $K_d$) & 100.0, 2.0 \\
- & Velocity Commands ($v_x$, $v_y$) & $[-0.6, 0.6]$ m/s \\
- & Domain Randomization (Friction / Mass) & Static $[0.8, 1.2]$, Dynamic $[0.6, 1.0]$, Trunk $[-1, 3]$ kg, Links $[0.9, 1.1]\times$ \\
- & Parallel Envs (Train / Eval) & 4096 (vs.\ 2048 scaling ablation) / 1024 \\
+ & Explicit DC Motor PD Gains ($K_p, K_d$) & 100.0, 2.0 \\
+ & Velocity Commands ($v_x, v_y$) & $[-0.6, 0.6]$ m/s \\
+ & Domain Randomization & Static fric.\ $[0.8, 1.2]$, dyn.\ $[0.6, 1.0]$, trunk $[-1, 3]$ kg, links $[0.9, 1.1]\times$ \\
+ & Parallel Envs (Train / Eval) & 4096 (vs.\ 2048 appendix ablation) / 1024 \\
 \midrule
 \multirow{4}{*}{CPG Dynamics}
  & Amplitude Convergence Factor $a$ & 150 \\
  & Coupling Sweep $K$ & $\{0.0, 1.0, 2.0, 4.0\}$ \\
  & Target Amplitude $\mu$ / Frequency $\omega$ & $[1.0, 2.0]$ / $[0, 12\pi]$ rad/s (max 6 Hz) \\
- & Max Step Half-Length $L_{\max}$ / Hip Offset & 0.15 m / 0.0838 m (Thigh = Calf = 0.213 m) \\
+ & Step Half-Length $L_{\max}$ / Link Geometry & 0.15 m / $l_{\mathrm{hip}}=0.0838$ m, $l_{\mathrm{thigh}}=l_{\mathrm{calf}}=0.213$ m \\
 \midrule
 \multirow{3}{*}{Policy Architecture}
  & Centralized CPG-RL Actor / Critic & 80-D $\to$ LSTM-256 $\to$ $[256,128]$ $\to$ 12-D / 1-D (446\,348 actor params) \\
  & DM\textsuperscript{2}-CPG-RL Shared Leg Actor & 31-D $\to$ 4$\times$LSTM-256 $\to$ $[256,128]$ $\to$ 3-D (395\,011 actor params) \\
  & DM\textsuperscript{2}-CPG-RL Centralized Critic & 80-D $\to$ LSTM-256 $\to$ $[256,128]$ $\to$ 1-D (training only) \\
 \midrule
-\multirow{4}{*}{PPO \& Rewards}
+\multirow{3}{*}{PPO \& Rewards}
  & Reward Scales ($w_{xy}, w_\omega, w_z, w_{\mathrm{ang}}, w_{\mathrm{pow}}$) & $2.0,\; 1.0,\; -2.0,\; -0.05,\; -0.001$ \\
- & Rollout Steps / Iterations & 48 / 1000 (196.61M transitions per run) \\
- & Learning Rate / Desired KL & $1.0 \times 10^{-3}$ (adaptive) / 0.01 \\
+ & Rollout Steps / Iterations / Learning Rate & 48 / 1000 (196.61M transitions) / $1.0 \times 10^{-3}$ adaptive (KL 0.01) \\
  & Discount $\gamma$ / GAE $\lambda$ / Clip $\epsilon$ / Entropy & $0.99$ / $0.95$ / $0.2$ / $0.002$ \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-Every evaluation runs 1024 parallel robots over 30-second episodes and records six quantitative metrics alongside mean and standard deviation across independent runs. Episode Survival Rate measures the percentage of robots completing the full horizon without trunk collision or tipping. Cost of Transport (CoT) measures normalized mechanical energy consumption per unit weight and distance traveled. Joint Acceleration (JointAcc) captures mean absolute actuator smoothness, Base Angular Velocity (AngVel) measures trunk rotational jitter, Velocity MAE (VelMAE) quantifies planar velocity tracking error against commanded velocity, and Horizontal Feet Forces (FeetForce) quantifies lateral impact shocks against ground asperities. For dynamic fault and lateral-push assessments, we additionally compute Post-Fault MAE among surviving robots from $t = 5.0\,\text{s}$ onward and Recovery Time, defined as the elapsed duration after fault onset until planar velocity error stays continuously below $0.20\,\text{m/s}$ for 0.5 s. In total, the experimental suite comprises 281 independent evaluation campaigns spanning 24 flat coupling evaluations, 216 paired zero-shot rough-terrain runs, 30 dynamic fault-injection and lateral-push evaluations, and 11 complex-terrain reference evaluations.
+Each evaluation executes 1024 parallel robots over 30 s and reports mean and standard deviation across independent runs for episode survival rate, Cost of Transport (CoT), mean joint acceleration (JointAcc), base angular velocity magnitude (AngVel), planar velocity tracking error (VelMAE), and horizontal foot collision force (FeetForce). For dynamic fault and impulse runs, we additionally compute post-fault velocity MAE among surviving robots from $t = 5.0\,\text{s}$ onward and recovery time until planar velocity error remains continuously below $0.20\,\text{m/s}$ for 0.5 s. Across the entire study, we conduct 323 evaluation campaigns comprising 24 flat coupling evaluations, 216 paired zero-shot rough-terrain runs, 72 dynamic fault and push evaluations, and 11 complex-terrain reference evaluations, alongside 5000-step single-robot edge inference benchmarks. Statistical significance is evaluated via two-sided Welch's $t$-test, Mann--Whitney $U$ test, and Cohen's $d$ effect size.
 
-\subsection{Training Convergence and Learning Dynamics}
+\subsection{Training Convergence and Flat-Terrain Coupling Sweep}
 
-\textbf{Decentralized CTDE training converges reliably to full episode survival across all seeds while exhibiting slightly lower asymptotic flat-terrain reward than centralized CPG-RL due to strict per-leg partial observability.} Fig.~\ref{fig:training_curves} plots mean episode reward and mean episode length extracted directly from TensorBoard logs across 1000 PPO iterations (196.61 million transitions) averaged over seeds 42, 43, and 44.
+Fig.~\ref{fig:training_curves} displays measured PPO training trajectories across 1000 iterations averaged over seeds 42, 43, and 44, alongside an early-stage zoom over the first 45 million transitions. Both architectures achieve stable convergence without divergence, and activating Kuramoto coupling at $K \in \{1, 2\}$ consistently lifts DM\textsuperscript{2}-CPG-RL learning speed and asymptotic reward above uncoupled $K=0$, confirming that explicit phase synchronization mitigates multi-agent non-stationarity under partial observability. Centralized CPG-RL reaches a modestly higher flat-terrain reward because its unified 80-dimensional LSTM exploits direct cross-leg access on pristine flat ground.
 
-\begin{figure}[htbp]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=0.95\linewidth]{figures/fig_training_curves.pdf}
-\caption{Measured PPO training dynamics across 1000 iterations (196.61M transitions, mean $\pm$ std across training seeds 42, 43, and 44). Both architectures rapidly reach maximum episode survival length, while coupling ($K \in \{1, 2\}$) consistently lifts DM\textsuperscript{2}-CPG-RL reward above its uncoupled $K=0$ counterpart.}
+\includegraphics[width=0.92\textwidth]{figures/fig_training_curves.pdf}
+\caption{Measured PPO training curves across 1000 iterations averaged over seeds 42, 43, and 44, with an early-stage zoom over the first 45 million transitions. Explicit Kuramoto coupling at $K \in \{1, 2\}$ accelerates decentralized convergence relative to uncoupled $K=0$.}
 \label{fig:training_curves}
-\end{figure}
+\end{figure*}
 
-Three observations stand out from the measured learning trajectories. First, both centralized CPG-RL and decentralized DM\textsuperscript{2}-CPG-RL reach near-maximal survival length early in training because the underlying CPG pattern formation layer immediately confines exploration to kinematically viable trotting motions. Second, introducing Kuramoto phase coupling ($K=1$ and $K=2$) consistently improves DM\textsuperscript{2}-CPG-RL learning progress and reduces variance relative to the uncoupled $K=0$ variant, confirming that explicit phase coupling eases multi-agent credit assignment when legs cannot observe one another directly. Third, centralized CPG-RL attains a modestly higher asymptotic flat-terrain reward because its unified 80-dimensional LSTM can fine-tune subtle cross-leg compensations on pristine flat surfaces, a trade-off whose implications for zero-shot rough terrain and mechanical fault survival are quantified next.
+Table~\ref{tab:flat_sweep} quantifies steady-state flat-terrain performance across $K \in \{0, 1, 2, 4\}$. Every policy achieves 100\% survival, yet sensitivity to $K$ differs sharply. Centralized CPG-RL remains largely invariant across $K$ because cross-leg coordination is already encoded inside its global LSTM. Conversely, uncoupled DM\textsuperscript{2}-CPG-RL at $K=0$ suffers elevated body jitter and velocity drift because legs synchronize solely through trunk IMU tilt. Enabling Kuramoto coupling monotonically lowers DM\textsuperscript{2}-CPG-RL angular velocity jitter by 29.3\% from $K=0$ to $K=4$, cuts CoT by 8.2\% at $K=1$, and reduces VelMAE by 25.9\% at $K=2$. Pushing further to $K=4$ causes CoT and VelMAE to rebound, matching Proposition~\ref{prop:coupling} and establishing $K \in \{1, 2\}$ as the flat-terrain sweet spot.
 
-\subsection{Flat-Terrain Coupling-Strength Sweep}
-
-\textbf{Inter-oscillator phase coupling substantially stabilizes decentralized locomotion on flat ground while leaving centralized CPG-RL nearly invariant.} Table~\ref{tab:flat_sweep} summarizes steady-state flat-terrain performance across $K \in \{0, 1, 2, 4\}$ averaged over the three training seeds. Every policy achieves 100\% survival, yet the architectural sensitivity to coupling diverges sharply. Because centralized CPG-RL already coordinates all four legs internally through its unified 80-dimensional LSTM, sweeping $K$ from 0 to 4 induces negligible change in velocity tracking error and slightly raises CoT relative to $K=0$.
-
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
 \caption{Flat-Terrain Coupling-Strength Sweep Across $K \in \{0, 1, 2, 4\}$ (Mean $\pm$ Std Over $N=3$ Training Seeds, 1024 Eval Envs)}
 \label{tab:flat_sweep}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
-\textbf{Method} & $K$ & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{JointAcc} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{VelMAE (m/s)} $\downarrow$ \\
+\textbf{Method} & $K$ & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{JointAcc (rad/s$^2$)} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{VelMAE (m/s)} $\downarrow$ \\
 \midrule
 CPG-RL & 0 & $100.00 \pm 0.00$ & $\mathbf{0.757 \pm 0.026}$ & $\mathbf{132.68 \pm 5.61}$ & $0.223 \pm 0.033$ & $0.082 \pm 0.005$ \\
 CPG-RL & 1 & $100.00 \pm 0.00$ & $0.841 \pm 0.093$ & $134.18 \pm 13.12$ & $0.238 \pm 0.025$ & $0.082 \pm 0.006$ \\
@@ -548,22 +519,20 @@ DM\textsuperscript{2}-CPG-RL & 2 & $100.00 \pm 0.00$ & $0.896 \pm 0.071$ & $150.
 DM\textsuperscript{2}-CPG-RL & 4 & $100.00 \pm 0.00$ & $0.960 \pm 0.047$ & $149.48 \pm 3.80$ & $\mathbf{0.248 \pm 0.031}$ & $0.127 \pm 0.024$ \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-In stark contrast, uncoupled DM\textsuperscript{2}-CPG-RL at $K=0$ has no direct inter-leg channel and must synchronize four isolated controllers indirectly through trunk IMU tilt, leading to elevated angular jitter and velocity error. Activating Kuramoto phase coupling closes this gap immediately. Moving from $K=0$ to $K=4$ lowers DM\textsuperscript{2}-CPG-RL body angular velocity jitter monotonically by 29.3\%, while intermediate coupling cuts CoT by 8.2\% at $K=1$ and slashes VelMAE by 25.9\% at $K=2$. Beyond $K=2$, excessive synchronization at $K=4$ begins to overpower local frequency modulation, causing both CoT and VelMAE to rebound and pinpointing $K \in \{1, 2\}$ as the optimal operating band for decentralized control.
+\subsection{Full 216-Run Zero-Shot Rough-Terrain Generalization Matrix}
 
-\subsection{Full Zero-Shot Rough-Terrain Generalization Matrix}
+To test pure out-of-distribution terrain generalization without rough-terrain curricula, all 24 flat-trained models are transferred zero-shot to Mild rough terrain with 1 to 3 cm height noise, Moderate rough terrain with 1 to 6 cm height noise, and severe Rough terrain across three paired terrain seeds 100, 101, and 102, producing $N=9$ runs per cell and 216 runs total. Table~\ref{tab:zeroshot_matrix} and Fig.~\ref{fig:coupling_tradeoff} present the complete matrix.
 
-\textbf{Intermediate coupling at $K=2$ unlocks near-perfect zero-shot transfer for DM\textsuperscript{2}-CPG-RL across unseen uneven terrains, whereas overly rigid coupling at $K=4$ degrades moderate-terrain compliance.} To measure pure generalization without any rough-terrain curriculum exposure, we transfer all 24 flat-trained models zero-shot to three unseen procedural random-uniform rough terrains, namely Mild with 1 to 3 cm height noise, Moderate with 1 to 6 cm height noise, and Rough with severe ground irregularities, evaluated across three paired terrain seeds 100, 101, and 102. This full factorial matrix spans $N=9$ paired evaluations per cell and 216 evaluation runs in total, presented in Table~\ref{tab:zeroshot_matrix} and visualized in Fig.~\ref{fig:coupling_tradeoff}.
-
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
 \caption{Full Zero-Shot Rough-Terrain Generalization Matrix Across $K \in \{0, 1, 2, 4\}$ (Mean $\pm$ Std Over $N=9$ Paired Runs Per Cell, 216 Total Runs)}
 \label{tab:zeroshot_matrix}
-\resizebox{\linewidth}{!}{%
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
-\textbf{Terrain} & \textbf{Variant} & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{JointAcc} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{VelMAE (m/s)} $\downarrow$ & \textbf{FeetForce (N)} $\downarrow$ \\
+\textbf{Terrain} & \textbf{Variant} & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{JointAcc (rad/s$^2$)} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{VelMAE (m/s)} $\downarrow$ & \textbf{FeetForce (N)} $\downarrow$ \\
 \midrule
 \multirow{8}{*}{Mild (1--3 cm)}
  & CPG-RL ($K=0$) & $100.00 \pm 0.00$ & $\mathbf{0.819 \pm 0.018}$ & $\mathbf{136.20 \pm 3.94}$ & $0.286 \pm 0.023$ & $0.128 \pm 0.005$ & $2.637 \pm 0.014$ \\
@@ -600,111 +569,127 @@ In stark contrast, uncoupled DM\textsuperscript{2}-CPG-RL at $K=0$ has no direct
 \bottomrule
 \end{tabular}%
 }
-\end{table}
+\end{table*}
 
-\begin{figure}[htbp]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=0.95\linewidth]{figures/fig_coupling_tradeoff.pdf}
-\caption{Coupling-strength trade-off across $K \in \{0, 1, 2, 4\}$ from 24 flat runs and 216 paired zero-shot rough-terrain runs. Intermediate coupling ($K \in \{1, 2\}$, shaded) jointly optimizes energetic efficiency, tracking accuracy, and moderate-terrain survival for DM\textsuperscript{2}-CPG-RL while suppressing body jitter.}
+\includegraphics[width=0.92\textwidth]{figures/fig_coupling_tradeoff.pdf}
+\caption{Coupling-strength trade-off across $K \in \{0, 1, 2, 4\}$ from 24 flat runs and 216 paired zero-shot rough-terrain runs. Intermediate coupling at $K \in \{1, 2\}$ jointly optimizes energetic efficiency, tracking error, and moderate-terrain survival for DM\textsuperscript{2}-CPG-RL while suppressing body jitter.}
 \label{fig:coupling_tradeoff}
-\end{figure}
+\end{figure*}
 
-On Mild rough terrain, DM\textsuperscript{2}-CPG-RL achieves 100.00\% survival across all four coupling values while centralized CPG-RL at $K=1$ exhibits minor seed-dependent drops to 98.85\%. Raising $K$ from 0 to 4 monotonically decreases DM\textsuperscript{2}-CPG-RL body angular velocity by 22.1\%, whereas CoT reaches its minimum at $K=1$ (7.1\% below uncoupled $K=0$) and VelMAE reaches its minimum at $K=2$ (16.8\% below $K=0$). On Moderate rough terrain, the non-monotonic coupling trade-off becomes unmistakable. At $K=1$, DM\textsuperscript{2}-CPG-RL exceeds centralized CPG-RL survival by 2.78 percentage points with 4.88 times lower cross-run standard deviation. Raising coupling to $K=2$ lifts DM\textsuperscript{2}-CPG-RL to 99.97\% survival while cutting CoT by 5.5\% and VelMAE by 15.1\% relative to $K=0$. Pushing coupling further to $K=4$ lowers DM\textsuperscript{2}-CPG-RL survival by 1.67 percentage points and pushes CoT back up to 1.193 because excessive phase stiffness overrides local leg adaptation when feet encounter 6 cm vertical steps. On severe Rough terrain, blind flat-trained policies fall below 7\% survival for both architectures, confirming the inherent ceiling of flat-only proprioceptive training. Even in this extreme regime, DM\textsuperscript{2}-CPG-RL survival rises monotonically with $K$ and its horizontal foot impact forces remain consistently 0.33 to 0.52 N lower than centralized CPG-RL at every coupling setting.
+On Mild terrain, DM\textsuperscript{2}-CPG-RL achieves 100.00\% survival across every $K$, monotonically lowering angular velocity by 22.1\% from $K=0$ to $K=4$ while minimizing CoT at $K=1$ and VelMAE at $K=2$. On Moderate terrain, DM\textsuperscript{2}-CPG-RL exhibits the exact non-monotonic optimum predicted by Proposition~\ref{prop:coupling}. At $K=1$, DM\textsuperscript{2}-CPG-RL exceeds centralized survival by 2.78 percentage points with 4.88 times lower cross-run standard deviation, and raising coupling to $K=2$ attains 99.97\% survival while reducing CoT by 5.5\% and VelMAE by 15.1\% relative to $K=0$. Increasing coupling further to $K=4$ lowers Moderate survival by 1.67 percentage points and raises CoT back to 1.193 because excessive phase stiffness limits local yielding over 6 cm steps. On severe Rough terrain, blind flat-trained policies collapse below 7\% survival for both architectures, although DM\textsuperscript{2}-CPG-RL maintains 0.33 to 0.52 N lower horizontal foot impact forces than centralized CPG-RL at every coupling setting.
 
-\subsection{Head-to-Head Dynamic Fault Tolerance and Lateral Impulse Recovery}
+\subsection{Dynamic Fault Tolerance, Coupling Synergy, and Cross-Limb Generalization}
 
-\textbf{Isolated per-leg recurrent memory provides decisive protection against sudden mechanical joint locking and accelerates lateral-push recovery, while revealing a clear cross-leg observability trade-off under mild sensory noise.} To evaluate true zero-shot fault resilience without any fault-aware retraining, we inject five unmodeled anomalies at $t = 5.0\,\text{s}$ into steady-state flat walking across all three training seeds of centralized CPG-RL and DM\textsuperscript{2}-CPG-RL at $K = 1$, totaling 30 evaluation campaigns. Mechanical faults target the front-right (FR) leg via either calf-joint locking at its instantaneous angle or simultaneous 50\% scaling of FR PD stiffness, damping, and effort limits. External disturbance injects a $1.0\,\text{m/s}$ body-frame lateral velocity impulse. Sensory faults add zero-mean Gaussian noise ($\sigma = 0.5$) to FR joint encoder channels or permanently zero all FR joint and foot-contact channels. Table~\ref{tab:fault_tolerance}, Fig.~\ref{fig:fault_timeseries}, and Fig.~\ref{fig:fault_bars} report the complete multi-seed findings.
+To assess zero-shot runtime resilience without fault-aware retraining, we execute 72 head-to-head fault-injection and lateral-impulse campaigns injecting anomalies at $t = 5.0\,\text{s}$ during steady-state walking across all three training seeds. Table~\ref{tab:fault_k1} compiles all nine fault and disturbance modes at $K=1$, covering front-right (FR) knee locking, rear-left (RL) knee locking, a 1.0 m/s lateral velocity impulse, graduated FR explicit DC motor torque and PD gain degradation retaining 50\%, 25\%, and 0\% capacity, and three FR sensory anomalies ranging from zero-mean Gaussian noise at $\sigma=0.5$ and sensor blackout to extreme permanent encoder bias at $+3.0\,\text{rad}$. Table~\ref{tab:coupling_fault} further evaluates FR knee locking across all four coupling strengths $K \in \{0, 1, 2, 4\}$ alongside pooled statistical significance tests.
 
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
-\caption{Head-to-Head Dynamic Fault Tolerance and Lateral Push Recovery at $K=1$ (Mean $\pm$ Std Over $N=3$ Training Seeds, Fault Injected at $t=5.0$ s)}
-\label{tab:fault_tolerance}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}llcccccc@{}}
+\caption{Head-to-Head Dynamic Fault Tolerance, Graduated Torque Degradation, and Lateral Push Recovery at $K=1$ (Mean $\pm$ Std Over $N=3$ Training Seeds, Fault Injected at $t=5.0$ s)}
+\label{tab:fault_k1}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
 \toprule
-\textbf{Fault / Disturbance} & \textbf{Method} & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{AngVel} $\downarrow$ & \textbf{VelMAE} $\downarrow$ & \textbf{PostFault MAE} $\downarrow$ & \textbf{RecTime (s)} $\downarrow$ \\
+\textbf{Fault / Disturbance Mode} & \textbf{Method} & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{PostFault MAE (m/s)} $\downarrow$ & \textbf{RecTime (s)} $\downarrow$ \\
 \midrule
 \multirow{2}{*}{FR Knee Lock}
- & CPG-RL & $25.36 \pm 33.19$ & $1.422 \pm 0.256$ & $0.551 \pm 0.035$ & $0.381 \pm 0.056$ & $0.220 \pm 0.025$ & $1.586 \pm 1.12$ \\
- & DM\textsuperscript{2}-CPG-RL & $\mathbf{98.05 \pm 2.76}$ & $\mathbf{1.044 \pm 0.124}$ & $\mathbf{0.452 \pm 0.043}$ & $\mathbf{0.262 \pm 0.085}$ & $\mathbf{0.085 \pm 0.045}$ & $\mathbf{0.608 \pm 0.63}$ \\
+ & CPG-RL & $25.36 \pm 33.19$ & $1.422 \pm 0.256$ & $0.551 \pm 0.035$ & $0.220 \pm 0.025$ & $1.586 \pm 1.12$ \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{98.05 \pm 2.76}$ & $\mathbf{1.044 \pm 0.124}$ & $\mathbf{0.452 \pm 0.043}$ & $\mathbf{0.085 \pm 0.045}$ & $\mathbf{0.608 \pm 0.63}$ \\
+\midrule
+\multirow{2}{*}{RL Rear-Left Knee Lock ($p=0.0002$)}
+ & CPG-RL & $9.28 \pm 6.35$ & $\mathbf{1.215 \pm 0.012}$ & $\mathbf{0.517 \pm 0.015}$ & $\mathbf{0.132 \pm 0.016}$ & $\mathbf{0.715 \pm 0.79}$ \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{96.81 \pm 4.51}$ & $1.704 \pm 0.425$ & $0.595 \pm 0.173$ & $0.176 \pm 0.056$ & $11.779 \pm 2.46$ \\
 \midrule
 \multirow{2}{*}{Lateral Push (1.0 m/s)}
- & CPG-RL & $100.00 \pm 0.00$ & $\mathbf{0.857 \pm 0.093}$ & $\mathbf{0.250 \pm 0.024}$ & $\mathbf{0.092 \pm 0.006}$ & $\mathbf{0.032 \pm 0.003}$ & $0.622 \pm 0.05$ \\
- & DM\textsuperscript{2}-CPG-RL & $100.00 \pm 0.00$ & $0.897 \pm 0.067$ & $0.292 \pm 0.047$ & $0.115 \pm 0.002$ & $0.040 \pm 0.001$ & $\mathbf{0.476 \pm 0.04}$ \\
+ & CPG-RL & $100.00 \pm 0.00$ & $\mathbf{0.857 \pm 0.093}$ & $\mathbf{0.250 \pm 0.024}$ & $\mathbf{0.032 \pm 0.003}$ & $0.622 \pm 0.05$ \\
+ & DM\textsuperscript{2}-CPG-RL & $100.00 \pm 0.00$ & $0.897 \pm 0.067$ & $0.292 \pm 0.047$ & $0.040 \pm 0.001$ & $\mathbf{0.476 \pm 0.04}$ \\
+\midrule
+\multirow{2}{*}{FR 50\% Torque/Gain Loss (Scale 0.50)}
+ & CPG-RL & $100.00 \pm 0.00$ & $\mathbf{0.765 \pm 0.049}$ & $\mathbf{0.242 \pm 0.023}$ & $0.045 \pm 0.011$ & $0.032 \pm 0.05$ \\
+ & DM\textsuperscript{2}-CPG-RL & $100.00 \pm 0.00$ & $0.875 \pm 0.078$ & $0.334 \pm 0.052$ & $\mathbf{0.040 \pm 0.011}$ & $\mathbf{0.000 \pm 0.00}$ \\
+\midrule
+\multirow{2}{*}{FR 75\% Torque/Gain Loss (Scale 0.25)}
+ & CPG-RL & $\mathbf{100.00 \pm 0.00}$ & $1.265 \pm 0.135$ & $\mathbf{0.487 \pm 0.039}$ & $0.172 \pm 0.048$ & $\mathbf{3.945 \pm 2.79}$ \\
+ & DM\textsuperscript{2}-CPG-RL & $99.93 \pm 0.09$ & $\mathbf{1.222 \pm 0.239}$ & $0.507 \pm 0.073$ & $\mathbf{0.108 \pm 0.037}$ & $5.041 \pm 5.48$ \\
+\midrule
+\multirow{2}{*}{FR 100\% Power Cut (Scale 0.00)}
+ & CPG-RL & $0.00 \pm 0.00$ & $0.945 \pm 0.053$ & $0.398 \pm 0.008$ & --- & --- \\
+ & DM\textsuperscript{2}-CPG-RL & $0.00 \pm 0.00$ & $1.072 \pm 0.060$ & $0.463 \pm 0.054$ & --- & --- \\
 \midrule
 \multirow{2}{*}{FR Sensor Noise ($\sigma=0.5$)}
- & CPG-RL & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{0.930 \pm 0.062}$ & $\mathbf{0.329 \pm 0.022}$ & $\mathbf{0.194 \pm 0.010}$ & $\mathbf{0.053 \pm 0.003}$ & $\mathbf{0.072 \pm 0.03}$ \\
- & DM\textsuperscript{2}-CPG-RL & $99.58 \pm 0.32$ & $1.215 \pm 0.072$ & $0.526 \pm 0.035$ & $0.295 \pm 0.018$ & $0.096 \pm 0.018$ & $0.629 \pm 0.27$ \\
+ & CPG-RL & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{0.930 \pm 0.062}$ & $\mathbf{0.329 \pm 0.022}$ & $\mathbf{0.053 \pm 0.003}$ & $\mathbf{0.072 \pm 0.03}$ \\
+ & DM\textsuperscript{2}-CPG-RL & $99.58 \pm 0.32$ & $1.215 \pm 0.072$ & $0.526 \pm 0.035$ & $0.096 \pm 0.018$ & $0.629 \pm 0.27$ \\
 \midrule
 \multirow{2}{*}{FR Sensor Blackout}
- & CPG-RL & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{0.828 \pm 0.072}$ & $\mathbf{0.292 \pm 0.018}$ & $\mathbf{0.214 \pm 0.041}$ & $\mathbf{0.087 \pm 0.021}$ & $\mathbf{0.682 \pm 0.50}$ \\
- & DM\textsuperscript{2}-CPG-RL & $99.71 \pm 0.41$ & $1.081 \pm 0.025$ & $0.481 \pm 0.024$ & $0.294 \pm 0.050$ & $0.100 \pm 0.016$ & $1.887 \pm 1.52$ \\
+ & CPG-RL & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{0.828 \pm 0.072}$ & $\mathbf{0.292 \pm 0.018}$ & $\mathbf{0.087 \pm 0.021}$ & $\mathbf{0.682 \pm 0.50}$ \\
+ & DM\textsuperscript{2}-CPG-RL & $99.71 \pm 0.41$ & $1.081 \pm 0.025$ & $0.481 \pm 0.024$ & $0.100 \pm 0.016$ & $1.887 \pm 1.52$ \\
 \midrule
-\multirow{2}{*}{FR 50\% Torque/Gain Loss}
- & CPG-RL & $0.00 \pm 0.00$ & $1.951 \pm 0.094$ & $0.437 \pm 0.008$ & $0.363 \pm 0.001$ & --- & --- \\
- & DM\textsuperscript{2}-CPG-RL & $0.00 \pm 0.00$ & $2.006 \pm 0.052$ & $0.461 \pm 0.029$ & $0.384 \pm 0.021$ & --- & --- \\
+\multirow{2}{*}{FR Extreme Encoder Bias ($+3.0$ rad)}
+ & CPG-RL & $0.00 \pm 0.00$ & $1.432 \pm 0.056$ & $0.728 \pm 0.018$ & --- & --- \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{11.56 \pm 7.96}$ & $1.872 \pm 0.239$ & $0.751 \pm 0.054$ & $\mathbf{0.287 \pm 0.063}$ & $\mathbf{11.890 \pm 1.04}$ \\
 \bottomrule
 \end{tabular}%
 }
-\end{table}
+\end{table*}
 
-\begin{figure}[htbp]
+\begin{table*}[t]
 \centering
-\includegraphics[width=0.95\linewidth]{figures/fig_fault_recovery_timeseries.pdf}
-\caption{Measured time-series response aggregated across 3 training seeds $\times$ 1024 parallel robots (3072 trajectories per curve) with anomalies injected at $t = 5.0\,\text{s}$. Under FR knee locking, DM\textsuperscript{2}-CPG-RL avoids the rapid collapse experienced by centralized CPG-RL and stabilizes both velocity tracking and trunk angular motion, while also damping lateral push transients faster.}
+\caption{Cross-Coupling FR Knee-Lock Matrix ($K \in \{0, 1, 2, 4\}$) and Pooled Statistical Significance Across Coupled Regimes}
+\label{tab:coupling_fault}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Knee-Lock Regime} & \textbf{$N$} & \textbf{CPG-RL Success (\%)} & \textbf{DM\textsuperscript{2}-CPG-RL Success (\%)} & \textbf{Gain (pp)} & \textbf{Welch $p$} & \textbf{Mann--Whitney $p$} & \textbf{Cohen's $d$} \\
+\midrule
+FR Lock at $K=0$ (Uncoupled Ablation) & 3 & $44.73 \pm 35.89$ & $31.71 \pm 39.92$ & $-13.02$ & $0.7490$ & --- & $-0.28$ \\
+FR Lock at $K=1$ & 3 & $25.36 \pm 33.19$ & $\mathbf{98.05 \pm 2.76}$ & $+72.69$ & $0.0893$ & --- & $+2.52$ \\
+FR Lock at $K=2$ & 3 & $36.69 \pm 36.38$ & $\mathbf{96.78 \pm 2.40}$ & $+60.09$ & $0.1440$ & --- & $+1.90$ \\
+FR Lock at $K=4$ (Stiff Coupling) & 3 & $61.95 \pm 40.20$ & $\mathbf{92.64 \pm 10.34}$ & $+30.69$ & $0.3943$ & --- & $+0.85$ \\
+RL Rear-Left Lock at $K=1$ & 3 & $9.28 \pm 6.35$ & $\mathbf{96.81 \pm 4.51}$ & $+87.53$ & $\mathbf{0.00020}$ & --- & $+12.95$ \\
+\midrule
+Pooled Optimal FR ($K \in \{1, 2\}$) & 6 & $31.02 \pm 35.28$ & $\mathbf{97.41 \pm 2.66}$ & $\mathbf{+66.39}$ & $\mathbf{0.00831}$ & $\mathbf{0.00477}$ & $\mathbf{2.42}$ \\
+Pooled All Coupled FR ($K \in \{1, 2, 4\}$) & 9 & $41.33 \pm 39.76$ & $\mathbf{95.82 \pm 6.74}$ & $\mathbf{+54.49}$ & $\mathbf{0.00457}$ & $\mathbf{0.00567}$ & $\mathbf{1.80}$ \\
+Pooled All Coupled (FR $K \in \{1,2,4\}$ + RL $K=1$) & 12 & $33.32 \pm 37.26$ & $\mathbf{96.07 \pm 6.27}$ & $\mathbf{+62.75}$ & $\mathbf{0.00015}$ & $\mathbf{0.00041}$ & $\mathbf{2.25}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Four core insights emerge from Tables~\ref{tab:fault_k1}--\ref{tab:coupling_fault} and Figs.~\ref{fig:fault_timeseries}--\ref{fig:contact_raster}. First, \textbf{recurrent memory isolation and Kuramoto coupling act synergistically}. Disabling coupling at $K=0$ leaves isolated DM\textsuperscript{2}-CPG-RL memories unable to coordinate three-legged recovery, yielding only 31.71\% survival and slow 3.834 s recovery. Activating intermediate coupling at $K=1$ and $K=2$ lifts FR knee-lock survival to 98.05\% and 96.78\% with 12.0 to 15.2 times smaller cross-seed standard deviation, pooling to 97.41\% versus 31.02\% for centralized CPG-RL with Welch $p=0.0083$, Mann--Whitney $p=0.0048$, and Cohen's $d=2.42$. Pushing coupling to $K=4$ lowers DM\textsuperscript{2}-CPG-RL survival to 92.64\% and quadruples variance, mirroring the moderate-terrain stiffness penalty predicted by Proposition~\ref{prop:coupling}.
+
+Second, \textbf{fault isolation generalizes robustly across front and rear limbs}. Locking the rear-left (RL) calf joint at $K=1$ collapses centralized CPG-RL to 9.28\% survival, whereas DM\textsuperscript{2}-CPG-RL maintains 96.81\% survival for an 87.53 percentage-point gain with $p=0.0002$. Pooling all 12 coupled knee-lock seeds across FR and RL yields 96.07\% versus 33.32\% survival with $p=0.00015$ and $d=2.25$. Note that post-fault tracking curves in Fig.~\ref{fig:fault_timeseries}(b)--(c) are conditioned on surviving robots, meaning the 74.6\% dropout in centralized CPG-RL introduces survivorship bias that conservatively understates centralized degradation. Even with that bias, DM\textsuperscript{2}-CPG-RL at $K=1$ cuts FR post-fault MAE by 61.4\%, CoT by 26.6\%, angular jitter by 18.0\%, and recovery time by 61.7\%, while restoring lateral-push velocity tracking 23.5\% faster.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_fault_recovery_timeseries.pdf}
+\caption{Measured time-series response across 3 seeds $\times$ 1024 robots (3072 trajectories per curve) with faults injected at $t=5.0\,\text{s}$, showing individual seed traces alongside bounded $[0, 100\%]$ mean $\pm$ std envelopes. DM\textsuperscript{2}-CPG-RL prevents whole-body collapse under FR knee locking and damps lateral impulses faster.}
 \label{fig:fault_timeseries}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[htbp]
+\begin{figure*}[t]
 \centering
-\begin{tikzpicture}
-\begin{axis}[
-    ybar,
-    bar width=16pt,
-    width=0.78\linewidth,
-    height=5.4cm,
-    enlarge x limits=0.22,
-    ylabel={Survival Rate (\%)},
-    symbolic x coords={FR Knee Lock, Lateral Push, Sensor Noise, Sensor Blackout},
-    xtick=data,
-    ymin=0, ymax=115,
-    ymajorgrids=true,
-    grid style={dashed, gray!30},
-    legend style={at={(0.5,-0.22)}, anchor=north, legend columns=2, font=\small},
-    nodes near coords,
-    nodes near coords align={vertical},
-    every node near coord/.append style={font=\scriptsize}
-]
-\addplot[fill=red!55, draw=red!80!black] coordinates {
-    (FR Knee Lock, 25.36)
-    (Lateral Push, 100.00)
-    (Sensor Noise, 100.00)
-    (Sensor Blackout, 100.00)
-};
-\addlegendentry{Centralized CPG-RL ($K=1$)}
+\includegraphics[width=0.92\textwidth]{figures/fig_coupling_fault_matrix.pdf}
+\caption{Synergy between recurrent memory isolation and Kuramoto coupling across $K \in \{0, 1, 2, 4\}$, cross-limb rear-left knee locking, pooled coupled significance ($N=12$), and extreme $+3.0$ rad encoder bias.}
+\label{fig:coupling_fault}
+\end{figure*}
 
-\addplot[fill=blue!60, draw=blue!85!black] coordinates {
-    (FR Knee Lock, 98.05)
-    (Lateral Push, 100.00)
-    (Sensor Noise, 99.58)
-    (Sensor Blackout, 99.71)
-};
-\addlegendentry{DM\textsuperscript{2}-CPG-RL ($K=1$)}
-\end{axis}
-\end{tikzpicture}
-\caption{Summary of episode survival rates across unmodeled runtime faults and lateral impulses ($N=3$ training seeds). Under FR knee locking, isolated per-leg recurrent memory increases survival by 72.69 percentage points.}
-\label{fig:fault_bars}
-\end{figure}
+Third, \textbf{contact raster analysis reveals autonomous gait rebalancing}. Fig.~\ref{fig:contact_raster} compares representative four-leg contact schedules and population-mean stance duty factors across surviving DM\textsuperscript{2}-CPG-RL robots before and after FR knee locking. While centralized CPG-RL loses rhythmic contact and collapses within 1.5 s, healthy DM\textsuperscript{2}-CPG-RL limbs spontaneously reorganize support. Across all surviving robots, the stiffened FR leg extends stance contact from 0.472 to 0.519, the ipsilateral rear leg RR raises stance duty from 0.478 to 0.510 to stabilize right-side roll, and the contralateral front leg FL shortens stance from 0.499 to 0.447 with brisker swing steps to sustain propulsion.
 
-Under sudden FR knee-joint locking, DM\textsuperscript{2}-CPG-RL demonstrates its decisive structural advantage. As visible in Fig.~\ref{fig:fault_timeseries}(a)--(c), centralized CPG-RL collapses steeply within seconds of fault onset, averaging just 25.36\% survival across the three seeds with extreme seed-to-seed fragility. Physically, locking one calf joint creates a persistent out-of-distribution kinematic mismatch that continuously enters the centralized 80-dimensional LSTM and corrupts its single shared hidden state, degrading modulation outputs across all three healthy legs. By contrast, DM\textsuperscript{2}-CPG-RL maintains 98.05\% survival with 12.0 times smaller cross-seed standard deviation, lowering CoT by 26.6\%, angular velocity jitter by 18.0\%, full-episode VelMAE by 31.2\%, post-fault VelMAE by 61.4\%, and recovery time by 61.7\%, representing a 2.61 times recovery speedup. Because the FL, RL, and RR policies never observe the jammed FR encoder channels, their independent LSTM memories stay entirely uncorrupted and spontaneously redistribute vertical support through trunk IMU feedback and Kuramoto phase coupling. Similarly, under the $1.0\,\text{m/s}$ lateral impulse in Fig.~\ref{fig:fault_timeseries}(d), both architectures achieve 100\% survival while DM\textsuperscript{2}-CPG-RL restores steady planar tracking 23.5\% faster at 0.476 s versus 0.622 s for centralized CPG-RL.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/fig_contact_gait_raster.pdf}
+\caption{Four-leg foot-contact schedules before and after FR knee locking at $t=5.0\,\text{s}$ and population-level stance duty redistribution across surviving DM\textsuperscript{2}-CPG-RL robots.}
+\label{fig:contact_raster}
+\end{figure*}
 
-Equally instructive is the inverse behavior under localized sensory anomalies. When FR encoders encounter zero-mean Gaussian noise or permanent zeroing, both controllers maintain over 99.5\% survival, yet centralized CPG-RL attains lower post-fault tracking error and faster recovery. This contrast stems directly from cross-leg observability. Because moderate zero-mean noise and zeroed readings stay close to the centered training distribution of the 80-dimensional input, the centralized LSTM exploits clean proprioception from the three intact legs to implicitly filter out the single corrupted channel. Conversely, the isolated FR agent in DM\textsuperscript{2}-CPG-RL lacks visibility into healthy neighbor legs and passes local observation noise directly into FR oscillator commands, which then excite trunk oscillations mechanically. Finally, halving FR PD stiffness, damping, and effort limits simultaneously causes both flat-trained policies to lose support within 1.1 to 1.8 s at 0\% survival, marking a shared physical support floor that necessitates actuator-degradation randomization during training.
+Fourth, \textbf{graduated actuator degradation and extreme sensor bias delineate exact resilience boundaries}. Under explicit DC motor scaling retaining 50\% and 25\% single-leg capacity, both architectures sustain 99.93\% to 100\% survival, yet DM\textsuperscript{2}-CPG-RL achieves lower post-fault tracking error at both levels, cutting error by 37.2\% at 25\% remaining capacity with lower CoT before complete single-leg power cut at 0\% capacity defeats both flat-trained controllers. Under sensory anomalies, mild zero-mean Gaussian noise at $\sigma=0.5$ and zeroed blackout favor centralized cross-leg filtering as explained by Proposition~\ref{prop:isolation}. Once encoder corruption crosses into extreme out-of-distribution $+3.0\,\text{rad}$ bias, however, centralized CPG-RL collapses to 0.00\% survival while DM\textsuperscript{2}-CPG-RL preserves 11.56\% survival.
 
-\subsection{Emergent Gait Kinematics and Parallel-Batch Scaling}
+\subsection{Emergent Gait Kinematics and Edge Inference Latency}
 
-\textbf{Both CPG architectures preserve high-clearance rhythmic trotting across unseen terrains, exceeding direct joint-space RL in nominal foot clearance by over 65\%.} Table~\ref{tab:gait_metrics} and Fig.~\ref{fig:gait_kinematics} summarize stepping frequency, stance duty factor, swing foot clearance, and step length aggregated across more than 250\,000 detected gait cycles.
+Table~\ref{tab:gait_metrics} and Fig.~\ref{fig:gait_kinematics} summarize stepping frequency, stance duty factor, swing clearance, and step length across more than 250\,000 detected cycles. On flat terrain, DM\textsuperscript{2}-CPG-RL adopts a brisker cadence with shorter strides than centralized CPG-RL at a matched 0.491 trot duty factor, contributing to faster push damping and lower severe-terrain impact forces. Moving from flat to Moderate ground, both CPG frameworks elevate swing foot clearance by over 3.6 cm without vision, surpassing Direct-RL's 6.51 cm clearance by over 65\%.
 
-\begin{table}[htbp]
+\begin{table*}[t]
 \centering
 \caption{Emergent Gait Contact and Swing Kinematics Across Terrains and Control Paradigms (4096-Env Models)}
 \label{tab:gait_metrics}
@@ -728,20 +713,59 @@ CPG-Rough (Curriculum) & Flat & 3.52 & 0.491 & 10.76 & 15.13 \\
 Direct-RL (Benchmark) & Flat & 2.05 & 0.600 & 6.51 & 17.52 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{figure}[htbp]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=0.96\linewidth]{figures/fig_gait_kinematics.pdf}
-\caption{Emergent gait kinematics across more than 250\,000 detected cycles. Both centralized CPG-RL and decentralized DM\textsuperscript{2}-CPG-RL autonomously elevate swing foot clearance as terrain irregularity increases while maintaining near-0.49 trotting duty factors, contrasting sharply with Direct-RL's low-clearance walking gait.}
+\includegraphics[width=0.94\textwidth]{figures/fig_gait_kinematics.pdf}
+\caption{Emergent gait kinematics across more than 250\,000 detected step cycles. Both CPG architectures elevate swing clearance autonomously over rough ground while maintaining balanced trotting duty factors well above Direct-RL clearance.}
 \label{fig:gait_kinematics}
-\end{figure}
+\end{figure*}
 
-On flat ground, DM\textsuperscript{2}-CPG-RL selects a slightly higher stepping cadence with shorter strides than centralized CPG-RL while preserving an almost identical 0.491 trotting duty factor. Shorter, brisker steps help explain both its faster lateral-push recovery and its reduced horizontal foot collision forces on severe rough terrain. As terrain height noise escalates from flat to Moderate, both CPG frameworks automatically lift swing foot clearance by over 3.6 cm without exteroception. By contrast, the joint-space Direct-RL benchmark settles into a long-stride, high-duty-factor gait with only 6.51 cm clearance, confirming why explicit CPG priors deliver markedly superior ground clearance margins.
+To verify onboard edge feasibility empirically, Table~\ref{tab:latency} measures single-robot deployable actor inference latency across 5000 steps using trained checkpoints on single-thread CPU, four-thread CPU, and GPU hardware. Across every configuration, DM\textsuperscript{2}-CPG-RL meets the 10.00 ms budget of 100 Hz control with more than 22 times timing headroom, keeping worst-case P99 latency below 0.437 ms. Notably, on resource-constrained single-thread CPU execution, batched four-leg DM\textsuperscript{2}-CPG-RL runs 27.1\% faster than centralized CPG-RL with 29.3\% lower P99 latency, and distributed per-leg edge execution cuts single-core latency further by 41.3\% to 0.344 ms and reaches 4581 Hz on GPU.
 
-\textbf{Doubling parallel training environments from 2048 to 4096 dramatically improves discrete-obstacle survival for terrain-curriculum benchmarks while preserving architectural rankings on flat and mild surfaces.} Table~\ref{tab:scaling} compares our 2048-environment local runs against the 4096-environment cluster models across reference complex-terrain tasks. Increasing batch parallelism raises discrete-obstacle survival by 39.84 percentage points for CPG-Rough and 27.34 percentage points for Direct-RL under ideal evaluation, with concurrent gains of 22.66 and 27.73 percentage points under push disturbances. CPG-Stairs likewise reaches 97.17\% survival without pushes and 85.06\% under pushes, establishing the reference upper bound achievable once explicit terrain curricula are paired with CPG modulation.
+\begin{table*}[t]
+\centering
+\caption{Real-Time Single-Robot Actor Inference Latency Benchmark (5000 Steps, 100 Hz Budget = 10.00 ms)}
+\label{tab:latency}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Hardware} & \textbf{Deployment Mode} & \textbf{Actor Params} & \textbf{Mean (ms)} $\downarrow$ & \textbf{P50 (ms)} $\downarrow$ & \textbf{P95 (ms)} $\downarrow$ & \textbf{P99 (ms)} $\downarrow$ & \textbf{Max Rate (Hz)} $\uparrow$ \\
+\midrule
+\multirow{3}{*}{CPU 1-Thread}
+ & Centralized CPG-RL & 446\,348 & 0.586 & 0.592 & 0.608 & 0.618 & 1705.5 \\
+ & DM\textsuperscript{2}-CPG-RL (4-Leg Batch) & \textbf{395\,011} & 0.427 & 0.426 & 0.434 & 0.437 & 2342.1 \\
+ & DM\textsuperscript{2}-CPG-RL (Per-Leg Edge) & \textbf{395\,011} & \textbf{0.344} & \textbf{0.343} & \textbf{0.352} & \textbf{0.356} & \textbf{2903.2} \\
+\midrule
+\multirow{3}{*}{CPU 4-Thread}
+ & Centralized CPG-RL & 446\,348 & 0.266 & 0.264 & 0.275 & 0.278 & 3765.3 \\
+ & DM\textsuperscript{2}-CPG-RL (4-Leg Batch) & \textbf{395\,011} & 0.312 & 0.310 & 0.319 & 0.332 & 3207.1 \\
+ & DM\textsuperscript{2}-CPG-RL (Per-Leg Edge) & \textbf{395\,011} & \textbf{0.232} & \textbf{0.231} & \textbf{0.243} & \textbf{0.245} & \textbf{4310.0} \\
+\midrule
+\multirow{3}{*}{GPU A800 (Batch 1)}
+ & Centralized CPG-RL & 446\,348 & 0.233 & 0.232 & 0.240 & 0.243 & 4293.5 \\
+ & DM\textsuperscript{2}-CPG-RL (4-Leg Batch) & \textbf{395\,011} & 0.308 & 0.307 & 0.315 & 0.318 & 3241.7 \\
+ & DM\textsuperscript{2}-CPG-RL (Per-Leg Edge) & \textbf{395\,011} & \textbf{0.218} & \textbf{0.218} & \textbf{0.225} & \textbf{0.229} & \textbf{4581.2} \\
+\bottomrule
+\end{tabular}
+\end{table*}
 
-\begin{table}[htbp]
+\subsection{Limitations and Threats to Validity}
+
+Three limitations bound our findings. First, all DM\textsuperscript{2}-CPG-RL models were trained strictly on flat ground with proprioception and oscillator states, keeping severe-terrain survival below 5\% and motivating future local per-leg height-patch integration with terrain curricula. Second, evaluations were performed inside NVIDIA Isaac Lab simulation rather than physical Unitree A1 hardware, leaving real-world gearbox backlash, communication jitter, and motor thermal drift for upcoming hardware validation. Third, coupling gain $K$ remained static during each rollout, whereas adaptive online modulation of $K$ could unite $K=2$ terrain tracking with selective decoupling under extreme impacts.
+
+\section{Conclusions}
+\label{sec:conclusions}
+
+We presented DM\textsuperscript{2}-CPG-RL, a decentralized modular memory CTDE framework that combines a parameter-shared recurrent leg actor and four strictly isolated LSTM hidden states with an amplitude-weighted Kuramoto CPG network. Through theoretical analysis, 27 trained models, 323 simulation campaigns, and 5000-step inference benchmarks, we established three design guidelines for resilient legged control. First, isolated per-leg recurrent memory and intermediate Kuramoto coupling must operate jointly to eliminate catastrophic mechanical fault cascades, lifting pooled coupled knee-lock survival across front and rear limbs from 33.32\% to 96.07\% with $p=0.00015$ and cutting post-fault error by 61.4\% under FR locking and 37.2\% under 75\% single-leg actuator degradation. Second, intermediate coupling at $K \in \{1, 2\}$ resolves the synchronization-compliance trade-off on both uneven terrain and mechanical faults, achieving 99.97\% zero-shot moderate-terrain survival before stiff coupling at $K=4$ restricts local yielding. Third, centralized cross-leg observation still provides superior implicit filtering under mild in-distribution encoder noise, whereas extreme out-of-distribution sensor bias, mechanical jamming risk, and lightweight single-core edge deployment decisively favor DM\textsuperscript{2}-CPG-RL at sub-0.44 ms P99 latency. Future work will incorporate localized per-leg elevation patches, adaptive learned coupling gains, and physical Unitree A1 hardware deployment.
+
+\appendix
+\section{Training Batch Parallelism Scaling on Complex-Terrain Reference Benchmarks}
+\label{app:scaling}
+
+Table~\ref{tab:scaling} documents the impact of scaling training parallelism from 2048 to 4096 environments across three reference complex-terrain models on seed 42, establishing the terrain-curriculum performance envelope achievable when discrete-obstacle curricula are added.
+
+\begin{table*}[t]
 \centering
 \caption{Complex-Terrain Reference Benchmarks and Training Parallelism Scaling (2048 vs.\ 4096 Envs, Seed 42)}
 \label{tab:scaling}
@@ -749,28 +773,15 @@ On flat ground, DM\textsuperscript{2}-CPG-RL selects a slightly higher stepping 
 \toprule
 \textbf{Reference Policy} & \textbf{Scenario} & \textbf{Success 2048 (\%)} & \textbf{Success 4096 (\%)} & \textbf{Delta (pp)} & \textbf{CoT (4096)} & \textbf{RecTime 4096 (s)} \\
 \midrule
-CPG-Rough & Ideal Discrete & 34.47 & 74.32 & +39.84 & 1.807 & --- \\
-CPG-Rough & Push Discrete & 15.04 & 37.70 & +22.66 & 1.911 & 5.03 \\
-CPG-Stairs & Stairs Ideal & 92.19 & 97.17 & +4.98 & 1.947 & --- \\
-CPG-Stairs & Stairs Push & 86.13 & 85.06 & -1.07 & 2.006 & 2.13 \\
-Direct-RL & Ideal Discrete & 63.18 & 90.53 & +27.34 & 0.655 & --- \\
-Direct-RL & Push Discrete & 44.53 & 72.27 & +27.73 & 0.704 & 0.93 \\
+CPG-Rough & Ideal Discrete & 34.47 & 74.32 & $+39.84$ & 1.807 & --- \\
+CPG-Rough & Push Discrete & 15.04 & 37.70 & $+22.66$ & 1.911 & 5.03 \\
+CPG-Stairs & Stairs Ideal & 92.19 & 97.17 & $+4.98$ & 1.947 & --- \\
+CPG-Stairs & Stairs Push & 86.13 & 85.06 & $-1.07$ & 2.006 & 2.13 \\
+Direct-RL & Ideal Discrete & 63.18 & 90.53 & $+27.34$ & 0.655 & --- \\
+Direct-RL & Push Discrete & 44.53 & 72.27 & $+27.73$ & 0.704 & 0.93 \\
 \bottomrule
 \end{tabular}
-\end{table}
-
-\subsection{Limitations and Threats to Validity}
-
-Three concrete limitations bound the scope of our empirical conclusions. First, all DM\textsuperscript{2}-CPG-RL models evaluated in this study were trained purely on flat ground with proprioceptive and oscillator inputs, without terrain curricula or localized exteroceptive height patches. While this design cleanly isolated zero-shot generalization and architectural fault isolation, blind flat-trained policies remain below 5\% survival on severe Rough terrain and cannot proactively step over tall discrete ledges. Second, all evaluations were conducted in NVIDIA Isaac Lab physics simulation rather than on a physical Unitree A1 robot. Real hardware effects such as gearbox backlash, actuator thermal derating, IMU bias drift, and bus latency remain to be verified experimentally. Third, the inter-oscillator coupling strength $K$ was held constant during each rollout. Allowing local policies or a lightweight supervisory gate to modulate $K$ online could combine the steady-state precision of $K=2$ with rapid temporary decoupling during severe asymmetric impacts or extreme discrete footholds.
-
-\section{Conclusions and Future Work}
-\label{sec:conclusions}
-
-We introduced DM\textsuperscript{2}-CPG-RL, a decentralized modular CTDE architecture that pairs a parameter-shared recurrent single-leg actor and four strictly isolated LSTM hidden states with an amplitude-weighted Kuramoto CPG network and closed-form inverse kinematics. Across 27 trained Unitree A1 models and 281 evaluation campaigns in NVIDIA Isaac Lab, our empirical findings yield three concrete principles for resilient quadruped locomotion control.
-
-First, isolating per-leg recurrent memory eliminates catastrophic cross-limb state corruption during unmodeled mechanical joint locking. Without any fault-aware training, DM\textsuperscript{2}-CPG-RL sustains 98.05\% survival under front-right knee locking versus 25.36\% for centralized CPG-RL, improving viability by 72.69 percentage points while shrinking cross-seed variance by 12.0 times, cutting post-fault velocity error by 61.4\%, and accelerating recovery by 2.61 times. Under 1.0 m/s lateral velocity impulses, DM\textsuperscript{2}-CPG-RL likewise recovers 23.5\% faster at 100\% survival. Second, mathematical phase coupling plays a fundamentally different role in decentralized versus centralized control. While centralized CPG-RL remains largely insensitive to $K$, decentralized DM\textsuperscript{2}-CPG-RL depends critically on intermediate coupling at $K \in \{1, 2\}$, reducing flat-terrain trunk jitter by up to 29.3\% and reaching 99.97\% zero-shot survival on unseen moderate rough terrain before overly stiff coupling at $K=4$ restricts local limb compliance. Third, architectural selection entails a measurable trade-off. When operating in settings dominated by mild single-leg encoder noise or transient sensor dropout without mechanical seizure, centralized cross-leg observability still achieves tighter tracking via implicit multi-leg filtering, whereas environments facing mechanical jamming risk or requiring modular edge execution strongly favor DM\textsuperscript{2}-CPG-RL.
-
-Future work will advance this framework along three directions. First, we will equip each decentralized leg module with a compact local elevation patch extracted around its nominal foothold and train under rough-terrain and stair curricula to close the severe-terrain gap while preserving isolated recurrent memory. Second, we will incorporate actuator-degradation domain randomization and learned adaptive coupling weights $K_i^t$ so robots can survive combined torque loss and dynamically decouple limbs over extreme discrete obstacles. Third, we will deploy quantized DM\textsuperscript{2}-CPG-RL policies onto physical Unitree A1 hardware to validate zero-shot knee-lock recovery and real-time multi-threaded inference under onboard edge compute constraints.
+\end{table*}
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

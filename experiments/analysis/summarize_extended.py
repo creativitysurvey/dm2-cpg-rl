@@ -6,7 +6,7 @@ import glob, os, re
 import numpy as np
 
 # Part 1: Fault Tolerance & Push Head-to-Head Summary
-fault_dirs = sorted(glob.glob(str(REPO_ROOT / "logs" / "rsl_rl" / "*/*/eval_logs/fault_*"))
+fault_dirs = sorted(glob.glob(str(REPO_ROOT / "logs" / "rsl_rl" / "*/*/eval_logs/fault_*")))
 fault_grouped = {}
 
 for pdir in fault_dirs:
@@ -74,7 +74,7 @@ with open(TABLES_DIR / "fault_tolerance_summary.csv", "w") as f:
     f.write("\n".join(csv_fault) + "\n")
 
 # Part 2: Full K in {0, 1, 2, 4} Zero-Shot Rough Terrain Matrix
-zs_files = sorted(glob.glob(str(REPO_ROOT / "logs" / "rsl_rl" / "*/*/eval_logs/zeroshot_*/metrics.txt"))
+zs_files = sorted(glob.glob(str(REPO_ROOT / "logs" / "rsl_rl" / "*/*/eval_logs/zeroshot_*/metrics.txt")))
 zs_grouped = {}
 for f in zs_files:
     parts = f.split("/")
