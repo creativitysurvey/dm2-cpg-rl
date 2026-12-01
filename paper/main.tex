@@ -320,7 +320,8 @@ where $d(\theta_i) = g_c$ during swing when $\sin\theta_i > 0$ and $d(\theta_i) 
 \begin{align}
 q_{d,i}^{\mathrm{calf}} &= \operatorname{atan2}\!\left(-\sqrt{1 - D_i^2},\; D_i\right), \\
 q_{d,i}^{\mathrm{hip}} &= \operatorname{atan2}(z_i, y_i) + \operatorname{atan2}(\rho_i, s_i l_{\mathrm{hip}}), \\
-q_{d,i}^{\mathrm{thigh}} &= \operatorname{atan2}(-x_i, \rho_i) - \operatorname{atan2}\!\left(l_{\mathrm{calf}}\sin q_{d,i}^{\mathrm{calf}},\; l_{\mathrm{thigh}} + l_{\mathrm{calf}}\cos q_{d,i}^{\mathrm{calf}}\right),
+q_{d,i}^{\mathrm{thigh}} &= \operatorname{atan2}(-x_i, \rho_i) \nonumber\\
+&\quad - \operatorname{atan2}\!\left(l_{\mathrm{calf}}\sin q_{d,i}^{\mathrm{calf}},\; l_{\mathrm{thigh}} + l_{\mathrm{calf}}\cos q_{d,i}^{\mathrm{calf}}\right),
 \end{align}
 tracked at 1000 Hz by explicit DC motor PD actuators with $K_p = 100.0$ and $K_d = 2.0$.
 
@@ -328,12 +329,18 @@ tracked at 1000 Hz by explicit DC motor PD actuators with $K_p = 100.0$ and $K_d
 
 Both centralized CPG-RL and DM\textsuperscript{2}-CPG-RL optimize an identical five-term global reward function,
 \begin{equation}
-r_t = w_{xy}e^{-\frac{\|\mathbf{v}_{xy}^{\mathrm{cmd}} - \mathbf{v}_{xy}^t\|^2}{0.25}} + w_{\omega}e^{-\frac{(\omega_z^{\mathrm{cmd}} - \omega_z^t)^2}{0.25}} + w_z (v_z^t)^2 + w_{\mathrm{ang}}\|\boldsymbol{\omega}_{xy}^t\|^2 + w_{\mathrm{pow}}\sum_{k=1}^{12}|\tau_k^t \dot{q}_k^t|,
+\begin{aligned}
+r_t &= w_{xy}e^{-\|\mathbf{v}_{xy}^{\mathrm{cmd}} - \mathbf{v}_{xy}^t\|^2 / 0.25} + w_{\omega}e^{-(\omega_z^{\mathrm{cmd}} - \omega_z^t)^2 / 0.25} \\
+&\quad + w_z (v_z^t)^2 + w_{\mathrm{ang}}\|\boldsymbol{\omega}_{xy}^t\|^2 + w_{\mathrm{pow}}\sum_{k=1}^{12}|\tau_k^t \dot{q}_k^t|,
+\end{aligned}
 \label{eq:reward}
 \end{equation}
 with $w_{xy} = 2.0$, $w_{\omega} = 1.0$, $w_z = -2.0$, $w_{\mathrm{ang}} = -0.05$, and $w_{\mathrm{pow}} = -0.001$, setting all auxiliary heuristic shaping penalties to zero. Recurrent PPO maximizes the clipped objective
 \begin{equation}
-\mathcal{L}^{\mathrm{CLIP}}(\theta) = \hat{\mathbb{E}}_t\!\left[\min\!\Bigl(\rho_t(\theta)\hat{A}^t,\; \operatorname{clip}\bigl(\rho_t(\theta), 1-\epsilon, 1+\epsilon\bigr)\hat{A}^t\Bigr)\right] + c_{\mathrm{ent}}\,\mathcal{H}\!\bigl(\pi_\theta\bigr),
+\begin{aligned}
+\mathcal{L}^{\mathrm{CLIP}}(\theta) &= \hat{\mathbb{E}}_t\!\Bigl[\min\!\bigl(\rho_t(\theta)\hat{A}^t,\; \operatorname{clip}(\rho_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}^t\bigr)\Bigr] \\
+&\quad + c_{\mathrm{ent}}\,\mathcal{H}(\pi_\theta),
+\end{aligned}
 \label{eq:ppo}
 \end{equation}
 over factorized leg Gaussian policies with $\epsilon = 0.2$, $c_{\mathrm{ent}} = 0.002$, and adaptive KL targeting $0.01$. Algorithms~\ref{alg:ctde_ppo} and \ref{alg:dm2_exec} along with Fig.~\ref{fig:dual_freq} detail training and dual-frequency runtime execution.
@@ -728,6 +735,7 @@ To verify onboard edge feasibility empirically, Table~\ref{tab:latency} measures
 \centering
 \caption{Real-Time Single-Robot Actor Inference Latency Benchmark (5000 Steps, 100 Hz Budget = 10.00 ms)}
 \label{tab:latency}
+\setlength{\tabcolsep}{5pt}
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
 \textbf{Hardware} & \textbf{Deployment Mode} & \textbf{Actor Params} & \textbf{Mean (ms)} $\downarrow$ & \textbf{P50 (ms)} $\downarrow$ & \textbf{P95 (ms)} $\downarrow$ & \textbf{P99 (ms)} $\downarrow$ & \textbf{Max Rate (Hz)} $\uparrow$ \\
