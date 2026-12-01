@@ -2,7 +2,7 @@
 
 pdf: main.pdf
 
-main.pdf: main.tex references.bib
+main.pdf: main.tex references.bib $(wildcard figures/*.pdf)
 	pdflatex -interaction=nonstopmode main.tex
 	bibtex main
 	pdflatex -interaction=nonstopmode main.tex
