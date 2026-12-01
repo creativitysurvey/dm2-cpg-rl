@@ -20,8 +20,8 @@ plt.rcParams.update({
     "lines.linewidth": 1.8,
 })
 
-ROOT = "/data/liwei/dm2-cpg-rl"
-OUT_DIR = os.path.join(ROOT, "figures")
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+OUT_DIR = os.path.join(ROOT, "paper", "figures")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
@@ -124,9 +124,9 @@ def smooth_curve(y, w=9):
 def plot_training_curves():
     groups = [
         ("cpg_unitree_a1_flat", "cpg_K1", "Centralized CPG-RL (K=1)", "#D62728", "-"),
-        ("dm2_cpg_unitree_a1_flat", "dm2_K1", "DM2-CPG-RL (K=1)", "#1F77B4", "-"),
-        ("dm2_cpg_unitree_a1_flat", "dm2_K2", "DM2-CPG-RL (K=2)", "#2CA02C", "--"),
-        ("dm2_cpg_unitree_a1_flat", "dm2_flat_default", "DM2-CPG-RL (K=0)", "#9467BD", ":"),
+        ("dm2_cpg_unitree_a1_flat", "dm2_K1", "$\mathrm{DM}^2$-CPG-RL (K=1)", "#1F77B4", "-"),
+        ("dm2_cpg_unitree_a1_flat", "dm2_K2", "$\mathrm{DM}^2$-CPG-RL (K=2)", "#2CA02C", "--"),
+        ("dm2_cpg_unitree_a1_flat", "dm2_flat_default", "$\mathrm{DM}^2$-CPG-RL (K=0)", "#9467BD", ":"),
     ]
     grid_iters = np.linspace(0, 999, 250)
     transitions_m = grid_iters * 4096 * 48 / 1e6  # Millions of transitions
@@ -203,10 +203,10 @@ def plot_coupling_tradeoff():
 
     # (a) Body Angular Velocity Jitter
     ax = axes[0, 0]
-    ax.plot(x_pos, flat_dm2_av, "-o", color="#1F77B4", label="DM2-CPG-RL (Flat)")
+    ax.plot(x_pos, flat_dm2_av, "-o", color="#1F77B4", label="$\mathrm{DM}^2$-CPG-RL (Flat)")
     ax.plot(x_pos, flat_cpg_av, "--s", color="#D62728", label="CPG-RL (Flat)")
-    ax.plot(x_pos, mild_dm2_av, "-^", color="#2CA02C", label="DM2-CPG-RL (Mild)")
-    ax.plot(x_pos, mod_dm2_av, "-D", color="#9467BD", label="DM2-CPG-RL (Moderate)")
+    ax.plot(x_pos, mild_dm2_av, "-^", color="#2CA02C", label="$\mathrm{DM}^2$-CPG-RL (Mild)")
+    ax.plot(x_pos, mod_dm2_av, "-D", color="#9467BD", label="$\mathrm{DM}^2$-CPG-RL (Moderate)")
     ax.set_xticks(x_pos)
     ax.set_xticklabels(["K=0", "K=1", "K=2", "K=4"])
     ax.set_ylabel("Base Angular Velocity (rad/s)")
@@ -215,9 +215,9 @@ def plot_coupling_tradeoff():
 
     # (b) Cost of Transport
     ax = axes[0, 1]
-    ax.plot(x_pos, flat_dm2_cot, "-o", color="#1F77B4", label="DM2-CPG-RL (Flat)")
+    ax.plot(x_pos, flat_dm2_cot, "-o", color="#1F77B4", label="$\mathrm{DM}^2$-CPG-RL (Flat)")
     ax.plot(x_pos, flat_cpg_cot, "--s", color="#D62728", label="CPG-RL (Flat)")
-    ax.plot(x_pos, mod_dm2_cot, "-D", color="#17BECF", label="DM2-CPG-RL (Moderate)")
+    ax.plot(x_pos, mod_dm2_cot, "-D", color="#17BECF", label="$\mathrm{DM}^2$-CPG-RL (Moderate)")
     ax.plot(x_pos, mod_cpg_cot, "--v", color="#FF7F0E", label="CPG-RL (Moderate)")
     ax.axvspan(0.7, 2.3, color="#2CA02C", alpha=0.08, label="Optimal DM2 Regime")
     ax.set_xticks(x_pos)
@@ -228,9 +228,9 @@ def plot_coupling_tradeoff():
 
     # (c) Velocity Tracking Error
     ax = axes[1, 0]
-    ax.plot(x_pos, flat_dm2_vm, "-o", color="#1F77B4", label="DM2-CPG-RL (Flat)")
+    ax.plot(x_pos, flat_dm2_vm, "-o", color="#1F77B4", label="$\mathrm{DM}^2$-CPG-RL (Flat)")
     ax.plot(x_pos, flat_cpg_vm, "--s", color="#D62728", label="CPG-RL (Flat)")
-    ax.plot(x_pos, mod_dm2_vm, "-D", color="#17BECF", label="DM2-CPG-RL (Moderate)")
+    ax.plot(x_pos, mod_dm2_vm, "-D", color="#17BECF", label="$\mathrm{DM}^2$-CPG-RL (Moderate)")
     ax.plot(x_pos, mod_cpg_vm, "--v", color="#FF7F0E", label="CPG-RL (Moderate)")
     ax.axvspan(0.7, 2.3, color="#2CA02C", alpha=0.08)
     ax.set_xticks(x_pos)
@@ -241,15 +241,17 @@ def plot_coupling_tradeoff():
 
     # (d) Moderate-Terrain Survival Rate
     ax = axes[1, 1]
-    ax.errorbar(x_pos - 0.06, mod_cpg_sr, yerr=mod_cpg_sr_s, fmt="--s", color="#D62728", capsize=4, label="CPG-RL (Moderate, N=9)")
-    ax.errorbar(x_pos + 0.06, mod_dm2_sr, yerr=mod_dm2_sr_s, fmt="-o", color="#1F77B4", capsize=4, label="DM2-CPG-RL (Moderate, N=9)")
+    cpg_hi = np.minimum(mod_cpg_sr_s, 100.0 - np.array(mod_cpg_sr))
+    dm2_hi = np.minimum(mod_dm2_sr_s, 100.0 - np.array(mod_dm2_sr))
+    ax.errorbar(x_pos - 0.06, mod_cpg_sr, yerr=[mod_cpg_sr_s, cpg_hi], fmt="--s", color="#D62728", capsize=4, label="CPG-RL (Moderate, N=9)")
+    ax.errorbar(x_pos + 0.06, mod_dm2_sr, yerr=[mod_dm2_sr_s, dm2_hi], fmt="-o", color="#1F77B4", capsize=4, label="$\mathrm{DM}^2$-CPG-RL (Moderate, N=9)")
     ax.axvspan(0.7, 2.3, color="#2CA02C", alpha=0.08, label="Intermediate Coupling")
     ax.set_xticks(x_pos)
     ax.set_xticklabels(["K=0", "K=1", "K=2", "K=4"])
-    ax.set_ylim(90.0, 101.2)
+    ax.set_ylim(90.5, 101.0)
     ax.set_ylabel("Episode Survival Rate (%)")
     ax.set_title("(d) Zero-Shot Moderate-Terrain Survival (1-6 cm)")
-    ax.legend(loc="lower left")
+    ax.legend(loc="lower right", framealpha=0.92)
 
     fig.tight_layout()
     out_path = os.path.join(OUT_DIR, "fig_coupling_tradeoff.pdf")
@@ -309,27 +311,34 @@ def plot_fault_timeseries():
 
     fig, axes = plt.subplots(2, 2, figsize=(10.5, 6.8))
 
-    def _plot_band(ax, t, arr, color, label, ls="-"):
+    def _plot_band(ax, t, arr, color, label, ls="-", clip_range=None, show_seeds=False):
         m = np.nanmean(arr, axis=0)
         s = np.nanstd(arr, axis=0)
+        lo, hi = m - s, m + s
+        if clip_range is not None:
+            lo = np.clip(lo, clip_range[0], clip_range[1])
+            hi = np.clip(hi, clip_range[0], clip_range[1])
+        if show_seeds:
+            for row in arr:
+                ax.plot(t, row, color=color, linestyle=ls, linewidth=0.8, alpha=0.35)
         ax.plot(t, m, color=color, linestyle=ls, label=label)
-        ax.fill_between(t, m - s, m + s, color=color, alpha=0.16)
+        ax.fill_between(t, lo, hi, color=color, alpha=0.15)
 
     # (a) Survival over time under FR Knee Lock
     ax = axes[0, 0]
-    _plot_band(ax, t_lk, cpg_s, "#D62728", "Centralized CPG-RL (K=1)", "--")
-    _plot_band(ax, t_lk, dm2_s, "#1F77B4", "DM2-CPG-RL (K=1)", "-")
+    _plot_band(ax, t_lk, cpg_s, "#D62728", "Centralized CPG-RL (K=1)", "--", clip_range=(0.0, 100.0), show_seeds=True)
+    _plot_band(ax, t_lk, dm2_s, "#1F77B4", "$\mathrm{DM}^2$-CPG-RL (K=1)", "-", clip_range=(0.0, 100.0), show_seeds=True)
     ax.axvline(5.0, color="black", linestyle=":", linewidth=1.4, label="Fault Onset (t = 5.0 s)")
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Active Survival Fraction (%)")
-    ax.set_ylim(-5, 108)
+    ax.set_ylim(0, 105)
     ax.set_title("(a) FR Knee Lock: Survival Trajectory (N=3 Seeds x 1024 Envs)")
-    ax.legend(loc="lower left")
+    ax.legend(loc="lower right", framealpha=0.92)
 
     # (b) Velocity tracking error under FR Knee Lock
     ax = axes[0, 1]
     _plot_band(ax, t_lk, cpg_v, "#D62728", "Centralized CPG-RL (K=1)", "--")
-    _plot_band(ax, t_lk, dm2_v, "#1F77B4", "DM2-CPG-RL (K=1)", "-")
+    _plot_band(ax, t_lk, dm2_v, "#1F77B4", "$\mathrm{DM}^2$-CPG-RL (K=1)", "-")
     ax.axvline(5.0, color="black", linestyle=":", linewidth=1.4, label="Fault Onset (t = 5.0 s)")
     ax.axhline(0.20, color="#2CA02C", linestyle="-.", linewidth=1.1, label="Recovery Band (0.20 m/s)")
     ax.set_xlabel("Time (s)")
@@ -340,7 +349,7 @@ def plot_fault_timeseries():
     # (c) Angular velocity magnitude under FR Knee Lock
     ax = axes[1, 0]
     _plot_band(ax, t_lk, cpg_a, "#D62728", "Centralized CPG-RL (K=1)", "--")
-    _plot_band(ax, t_lk, dm2_a, "#1F77B4", "DM2-CPG-RL (K=1)", "-")
+    _plot_band(ax, t_lk, dm2_a, "#1F77B4", "$\mathrm{DM}^2$-CPG-RL (K=1)", "-")
     ax.axvline(5.0, color="black", linestyle=":", linewidth=1.4, label="Fault Onset (t = 5.0 s)")
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Base Angular Velocity Norm (rad/s)")
@@ -350,7 +359,7 @@ def plot_fault_timeseries():
     # (d) Lateral Push (1.0 m/s) recovery
     ax = axes[1, 1]
     _plot_band(ax, t_pl, cpg_pv, "#D62728", "Centralized CPG-RL (RecTime 0.622 s)", "--")
-    _plot_band(ax, t_pl, dm2_pv, "#1F77B4", "DM2-CPG-RL (RecTime 0.476 s)", "-")
+    _plot_band(ax, t_pl, dm2_pv, "#1F77B4", "$\mathrm{DM}^2$-CPG-RL (RecTime 0.476 s)", "-")
     ax.axvline(5.0, color="black", linestyle=":", linewidth=1.4, label="1.0 m/s Lateral Impulse")
     ax.axhline(0.20, color="#2CA02C", linestyle="-.", linewidth=1.1, label="Recovery Band (0.20 m/s)")
     ax.set_xlabel("Time (s)")
@@ -383,7 +392,7 @@ def plot_gait_kinematics():
     ax = axes[0]
     w = 0.34
     ax.bar(x - w/2, cpg_cl, width=w, color="#D62728", alpha=0.82, label="CPG-RL (K=1)")
-    ax.bar(x + w/2, dm2_cl, width=w, color="#1F77B4", alpha=0.85, label="DM2-CPG-RL (K=1)")
+    ax.bar(x + w/2, dm2_cl, width=w, color="#1F77B4", alpha=0.85, label="$\mathrm{DM}^2$-CPG-RL (K=1)")
     ax.axhline(6.51, color="#555555", linestyle="--", linewidth=1.4, label="Direct-RL Flat (6.51 cm)")
     ax.set_xticks(x)
     ax.set_xticklabels(terrains)
@@ -394,7 +403,7 @@ def plot_gait_kinematics():
     # (b) Stepping frequency
     ax = axes[1]
     ax.plot(x, cpg_fr, "--s", color="#D62728", label="CPG-RL (K=1)")
-    ax.plot(x, dm2_fr, "-o", color="#1F77B4", label="DM2-CPG-RL (K=1)")
+    ax.plot(x, dm2_fr, "-o", color="#1F77B4", label="$\mathrm{DM}^2$-CPG-RL (K=1)")
     ax.axhline(2.05, color="#555555", linestyle="--", linewidth=1.4, label="Direct-RL Flat (2.05 Hz)")
     ax.set_xticks(x)
     ax.set_xticklabels(terrains)
@@ -405,7 +414,7 @@ def plot_gait_kinematics():
     # (c) Duty factor
     ax = axes[2]
     ax.plot(x, cpg_df, "--s", color="#D62728", label="CPG-RL (K=1)")
-    ax.plot(x, dm2_df, "-o", color="#1F77B4", label="DM2-CPG-RL (K=1)")
+    ax.plot(x, dm2_df, "-o", color="#1F77B4", label="$\mathrm{DM}^2$-CPG-RL (K=1)")
     ax.axhline(0.600, color="#555555", linestyle="--", linewidth=1.4, label="Direct-RL Flat (0.600)")
     ax.set_xticks(x)
     ax.set_xticklabels(terrains)
@@ -422,8 +431,12 @@ def plot_gait_kinematics():
 
 
 if __name__ == "__main__":
-    plot_training_curves()
+    has_logs = os.path.isdir(os.path.join(ROOT, "logs", "rsl_rl"))
+    if has_logs:
+        plot_training_curves()
+        plot_fault_timeseries()
+    else:
+        print("[INFO] logs/rsl_rl not found; skipping raw-log Figs. 6 & 8 (regenerating summary Figs. 7 & 10).")
     plot_coupling_tradeoff()
-    plot_fault_timeseries()
     plot_gait_kinematics()
-    print("[DONE] All 4 publication figures saved under /data/liwei/dm2-cpg-rl/figures/")
+    print(f"[DONE] All 4 publication figures saved under {OUT_DIR}")

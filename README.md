@@ -1,73 +1,75 @@
-# DM2-CPG-RL: Decentralized Modular CPG-Driven Quadrupedal Locomotion
+# DM2-CPG-RL: Decentralized Modular Recurrent CPG-RL for Adaptive and Fault-Tolerant Quadruped Locomotion
 
-Official implementation of **DM2-CPG-RL**, a decentralized modular Central Pattern Generator (CPG) and Reinforcement Learning framework for quadrupedal locomotion in NVIDIA Isaac Lab.
+Official implementation and reproducibility artifact for **DM2-CPG-RL**, a Centralized Training with Decentralized Execution (CTDE) architecture pairing a parameter-shared single-leg recurrent actor (`DM2ActorCriticRecurrent`) and four isolated LSTM hidden states (`SharedLegMemory`) with an amplitude-weighted Kuramoto CPG network in NVIDIA Isaac Lab.
 
-## Overview
-
-This repository provides the training and evaluation pipelines for comparing **Centralized CPG-RL** and **Decentralized DM2-CPG-RL** on the Unitree A1 quadruped robot across:
-- **Flat-Terrain Coupling-Strength Sweep**: Evaluating inter-oscillator coupling strengths ($K \in \{1, 2, 4\}$ and default baseline settings) across multiple training seeds (seed 42, 43, 44).
-- **Zero-Shot Rough-Terrain Generalization**: Direct transfer of flat-trained policies ($K=1$) to unseen **Mild**, **Moderate**, and **Rough** random terrains across paired evaluation seeds (seed 100, 101, 102).
-- **Gait Kinematics & Contact Analysis**: Automated extraction of stepping frequency, duty factor, foot clearance, and step length.
+- **Manuscript PDF**: [`paper/main.pdf`](paper/main.pdf)
+- **Precomputed Evaluation Tables (281 runs)**: [`results/tables/`](results/tables/) (verified via [`results/CHECKSUMS.sha256`](results/CHECKSUMS.sha256))
 
 ---
 
-## Installation
+## Repository Layout
 
-1. Install **Isaac Sim 4.2.0** and **Isaac Lab v1.2.0** following the official Isaac Lab documentation.
-2. Install this package and the customized rsl_rl library in editable mode:
+```text
+dm2-cpg-rl/
+├── exts/cpg/                  # Isaac Lab task registration, terrains, and PPO configs
+├── modules/                   # Core CPG, 31-D local mapper, SharedLegMemory, and CTDE actor-critic
+├── scripts/rsl_rl/            # Training (train.py), standard eval (eval.py), fault/coupling eval (eval_extended.py)
+├── experiments/
+│   ├── reproduce_all.sh       # Unified reviewer entry point (verify | paper | fault | zeroshot)
+│   ├── pipelines/             # Parameterized evaluation pipelines
+│   └── analysis/              # Aggregation and publication figure scripts
+├── results/
+│   ├── tables/                # Aggregated CSVs for all 281 evaluation campaigns
+│   └── CHECKSUMS.sha256       # SHA-256 artifact integrity manifest
+└── paper/                     # Self-contained LaTeX manuscript, BibTeX, figures, and Makefile
+```
 
+---
+
+## Paper-to-Artifact Traceability
+
+| Paper Table / Figure | Experiment Scope | Generating Script | Data Artifact |
+| :--- | :--- | :--- | :--- |
+| **Table I** | Environment, CPG, and PPO hyperparameters | `exts/cpg/cpg/tasks/cpg/cpg_env_cfg.py`, `agents/` | Config source |
+| **Table II** | Flat-terrain coupling sweep ($K \in \{0,1,2,4\}$, $N=3$) | `experiments/analysis/summarize_all.py` | `results/tables/summary_all_results.csv` |
+| **Table III & Fig. 7** | 216-run zero-shot rough-terrain matrix ($N=9$/cell) | `experiments/analysis/summarize_extended.py` | `results/tables/coupling_zeroshot_matrix.csv` |
+| **Table IV & Fig. 8** | 30-run dynamic fault & lateral-push benchmark ($N=3$) | `experiments/analysis/summarize_extended.py` | `results/tables/fault_tolerance_summary.csv` |
+| **Table V & Fig. 10** | Gait kinematics across >250,000 step cycles | `scripts/eval/gait_contact_pattern.py`, `gait_cycle_pos.py` | `results/tables/gait_*_summary.csv` |
+| **Table VI** | Complex-terrain benchmarks & 2048 vs. 4096 scaling | `experiments/analysis/summarize_all.py` | `results/tables/summary_all_results.csv` |
+| **Figs. 6, 7, 8, 10** | All empirical manuscript plots | `experiments/analysis/generate_paper_figures.py` | `paper/figures/*.pdf` |
+
+---
+
+## Reproducibility Guide (Three Tiers)
+
+### Level 1: Zero-GPU Artifact Verification & Paper Build (< 1 min)
+Verify SHA-256 checksums of all 281-run CSV summaries, regenerate summary figures, and compile the manuscript:
+```bash
+bash experiments/reproduce_all.sh verify
+bash experiments/reproduce_all.sh paper
+```
+
+### Level 2: Re-Running Dynamic Fault & Zero-Shot Evaluations from Checkpoints
+Requires **Isaac Sim 4.2/4.5** and **Isaac Lab v1.2+**:
 ```bash
 conda activate isaaclab
-cd dm2-cpg-rl
 pip install -e exts/cpg
-pip install -e rsl_rl
+
+# Run 30-run dynamic fault tolerance & lateral push benchmark
+DEVICE=cuda:0 bash experiments/reproduce_all.sh fault
+
+# Run 216-run full coupling zero-shot rough-terrain matrix
+DEVICE=cuda:0 bash experiments/reproduce_all.sh zeroshot
 ```
 
----
-
-## Training
-
-### 1. Decentralized DM2-CPG-RL (Flat & Coupling Sweep)
+### Level 3: Training All 24 Flat Coupling Models from Scratch
 ```bash
-# Default configuration
-python scripts/rsl_rl/train.py --task DM2-CPG-Flat-Unitree-A1-v0 --num_envs 4096 --headless --seed 42
-
-# Coupling strength sweep (K1, K2, K4)
-for K in K1 K2 K4; do
-  python scripts/rsl_rl/train.py --task DM2-CPG-Flat-Unitree-A1-${K}-v0 --num_envs 4096 --headless --run_name dm2_${K}_seed42 --seed 42
-done
-```
-
-### 2. Centralized CPG-RL Baseline
-```bash
-# Default configuration
-python scripts/rsl_rl/train.py --task CPG-Flat-Unitree-A1-v0 --num_envs 4096 --headless --seed 42
-
-# Coupling strength sweep (K1, K2, K4)
-for K in K1 K2 K4; do
-  python scripts/rsl_rl/train.py --task CPG-Flat-Unitree-A1-${K}-v0 --num_envs 4096 --headless --run_name cpg_${K}_seed42 --seed 42
-done
-```
-
----
-
-## Evaluation
-
-### 1. Flat-Terrain Evaluation ($K \in \{1, 2, 4\}$)
-```bash
-python scripts/rsl_rl/eval.py --task DM2-CPG-Flat-Unitree-A1-K1-Eval-v0 --load_run <run_folder> --eval_name flat_K1 --save_eval_logs --num_envs 1024 --headless
-```
-
-### 2. Zero-Shot Rough-Terrain Generalization (Mild, Moderate, Rough)
-```bash
-for SEED in 100 101 102; do
-  for LEVEL in Mild Moderate; do
-    python scripts/rsl_rl/eval.py --task DM2-CPG-Rough-Unitree-A1-K1-Eval-${LEVEL}-v0 --load_run <run_folder> --eval_name zeroshot_${LEVEL}_seed${SEED} --eval_seed ${SEED} --save_eval_logs --num_envs 1024 --headless
+for SEED in 42 43 44; do
+  python scripts/rsl_rl/train.py --task DM2-CPG-Flat-Unitree-A1-v0 --num_envs 4096 --headless --run_name dm2_flat_default_seed${SEED} --seed ${SEED}
+  python scripts/rsl_rl/train.py --task CPG-Flat-Unitree-A1-v0     --num_envs 4096 --headless --run_name cpg_flat_default_seed${SEED} --seed ${SEED}
+  for K in K1 K2 K4; do
+    python scripts/rsl_rl/train.py --task DM2-CPG-Flat-Unitree-A1-${K}-v0 --num_envs 4096 --headless --run_name dm2_${K}_seed${SEED} --seed ${SEED}
+    python scripts/rsl_rl/train.py --task CPG-Flat-Unitree-A1-${K}-v0     --num_envs 4096 --headless --run_name cpg_${K}_seed${SEED} --seed ${SEED}
   done
-  python scripts/rsl_rl/eval.py --task DM2-CPG-Rough-Unitree-A1-K1-Eval-v0 --load_run <run_folder> --eval_name zeroshot_rough_seed${SEED} --eval_seed ${SEED} --save_eval_logs --num_envs 1024 --headless
 done
 ```
-
-### 3. Aggregating Multi-Seed Results & Gait Metrics
-- Run `python summarize_all.py` to generate the multi-seed aggregated table (`summary_all_results.csv`).
-- Run `scripts/eval/gait_contact_pattern.py` and `scripts/eval/gait_cycle_pos.py` to generate `gait_contact_summary.csv` and `gait_cycle_summary.csv`.

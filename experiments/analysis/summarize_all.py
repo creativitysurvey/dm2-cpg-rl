@@ -1,7 +1,9 @@
+from pathlib import Path
+REPO_ROOT = Path(__file__).resolve().parents[2]
 import glob, os, re
 import numpy as np
 
-files = sorted(glob.glob("/data/liwei/dm2-cpg-rl/logs/rsl_rl/*/*/eval_logs/*/metrics.txt"))
+files = sorted(glob.glob(f"{REPO_ROOT}/logs/rsl_rl/*/*/eval_logs/*/metrics.txt"))
 grouped_by_variant = {}
 
 print(f"{'Model_Run':<28} | {'Eval_Task':<26} | {'Success':<8} | {'CoT':<7} | {'JointAcc':<8} | {'AngVel':<7} | {'VelMAE':<7} | {'FeetForce':<9}")
@@ -39,6 +41,6 @@ for (variant, base_eval), vals in sorted(grouped_by_variant.items()):
     print(f"{variant:<22} | {base_eval:<18} | {n:<3} | {m[0]:6.2f} +- {s[0]:4.2f} | {m[1]:5.3f} +- {s[1]:5.3f} | {m[2]:7.3f} +- {s[2]:5.3f} | {m[3]:5.3f} +- {s[3]:5.3f} | {m[4]:5.3f} +- {s[4]:5.3f} | {m[5]:5.3f} +- {s[5]:5.3f}")
     csv_lines.append(f"{variant},{base_eval},{n},{m[0]:.4f},{s[0]:.4f},{m[1]:.4f},{s[1]:.4f},{m[2]:.4f},{s[2]:.4f},{m[3]:.4f},{s[3]:.4f},{m[4]:.4f},{s[4]:.4f},{m[5]:.4f},{s[5]:.4f}")
 
-with open("/data/liwei/dm2-cpg-rl/summary_all_results.csv", "w") as out_f:
+with open(f"{REPO_ROOT}/summary_all_results.csv", "w") as out_f:
     out_f.write("\n".join(csv_lines) + "\n")
-print("\n[INFO] Saved multi-seed aggregated table to /data/liwei/dm2-cpg-rl/summary_all_results.csv")
+print("\n[INFO] Saved multi-seed aggregated table to {REPO_ROOT}/summary_all_results.csv")

@@ -1,43 +1,24 @@
-# Omniverse
-**/*.dmp
-**/.thumbs
+# Python & environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
 
-# Python
-.DS_Store
-**/*.egg-info/
-**/__pycache__/
-**/.pytest_cache/
-**/*.pyc
-**/*.pb
-
-# IDE
-**/.idea/
-**/.vscode/
-
-# Outputs
-**/runs/*
-**/logs/*
-**/recordings/*
-**/output/*
-**/outputs/*
-**/videos/*
-**/wandb/*
-**/.neptune/*
-docker/artifacts/
-*.tmp
-**/build/*
-
-# Isaac-Sim packman
-_isaac_sim*
-_repo
-_build
-.lastformat
-
-# Ignore training/eval logs and large binary artifacts
+# Simulation logs, checkpoints, and archives
 logs/
-*.log
-*.npy
-*.pt
-*.onnx
-*.tar.gz
+outputs/
 results_export/
+*.log
+*.tar.gz
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+
+# Internal review notes
+venue_evaluation*.md

@@ -1,8 +1,12 @@
+from pathlib import Path
+REPO_ROOT = Path(__file__).resolve().parents[2]
+TABLES_DIR = REPO_ROOT / 'results' / 'tables'
+TABLES_DIR.mkdir(parents=True, exist_ok=True)
 import glob, os, re
 import numpy as np
 
 # Part 1: Fault Tolerance & Push Head-to-Head Summary
-fault_dirs = sorted(glob.glob("/data/liwei/dm2-cpg-rl/logs/rsl_rl/*/*/eval_logs/fault_*"))
+fault_dirs = sorted(glob.glob(str(REPO_ROOT / "logs" / "rsl_rl" / "*/*/eval_logs/fault_*"))
 fault_grouped = {}
 
 for pdir in fault_dirs:
@@ -66,11 +70,11 @@ for (ft, var), vals in sorted(fault_grouped.items()):
     print(f"{ft:<22} | {var:<10} | {n:<2} | {m[0]:6.2f}+-{s[0]:5.2f} | {m[1]:5.3f}+-{s[1]:5.3f} | {m[2]:5.3f}+-{s[2]:5.3f} | {m[3]:5.3f}+-{s[3]:5.3f} | {m[4]:5.3f}+-{s[4]:5.3f} | {m[5]:5.3f}+-{s[5]:4.2f}")
     csv_fault.append(f"{ft},{var},{n},{m[0]:.4f},{s[0]:.4f},{m[1]:.4f},{s[1]:.4f},{m[2]:.4f},{s[2]:.4f},{m[3]:.4f},{s[3]:.4f},{m[4]:.4f},{s[4]:.4f},{m[5]:.4f},{s[5]:.4f},{m[6]:.4f},{s[6]:.4f}")
 
-with open("/data/liwei/dm2-cpg-rl/fault_tolerance_summary.csv", "w") as f:
+with open(TABLES_DIR / "fault_tolerance_summary.csv", "w") as f:
     f.write("\n".join(csv_fault) + "\n")
 
 # Part 2: Full K in {0, 1, 2, 4} Zero-Shot Rough Terrain Matrix
-zs_files = sorted(glob.glob("/data/liwei/dm2-cpg-rl/logs/rsl_rl/*/*/eval_logs/zeroshot_*/metrics.txt"))
+zs_files = sorted(glob.glob(str(REPO_ROOT / "logs" / "rsl_rl" / "*/*/eval_logs/zeroshot_*/metrics.txt"))
 zs_grouped = {}
 for f in zs_files:
     parts = f.split("/")
@@ -100,7 +104,7 @@ for (scen, var), vals in sorted(zs_grouped.items()):
     print(f"{scen:<18} | {var:<18} | {n:<2} | {m[0]:6.2f}+-{s[0]:5.2f} | {m[1]:5.3f}+-{s[1]:5.3f} | {m[2]:7.2f}+-{s[2]:5.2f} | {m[3]:5.3f}+-{s[3]:5.3f} | {m[4]:5.3f}+-{s[4]:5.3f} | {m[5]:5.3f}+-{s[5]:5.3f}")
     csv_zs.append(f"{scen},{var},{n},{m[0]:.4f},{s[0]:.4f},{m[1]:.4f},{s[1]:.4f},{m[2]:.4f},{s[2]:.4f},{m[3]:.4f},{s[3]:.4f},{m[4]:.4f},{s[4]:.4f},{m[5]:.4f},{s[5]:.4f}")
 
-with open("/data/liwei/dm2-cpg-rl/coupling_zeroshot_matrix.csv", "w") as f:
+with open(TABLES_DIR / "coupling_zeroshot_matrix.csv", "w") as f:
     f.write("\n".join(csv_zs) + "\n")
 
 print("\n[INFO] Saved fault_tolerance_summary.csv and coupling_zeroshot_matrix.csv")
