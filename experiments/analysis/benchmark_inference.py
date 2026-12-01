@@ -119,7 +119,7 @@ def main():
 
     out_csv = TABLES_DIR / "inference_latency_benchmark.csv"
     with open(out_csv, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w = csv.DictWriter(f, lineterminator="\n", fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
     print(f"\n[INFO] Saved {out_csv}")

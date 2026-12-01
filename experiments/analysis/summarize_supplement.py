@@ -124,7 +124,7 @@ def main():
     out_csv = TABLES_DIR / "supplement_fault_summary.csv"
     if out_rows:
         with open(out_csv, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(out_rows[0].keys()))
+            w = csv.DictWriter(f, lineterminator="\n", fieldnames=list(out_rows[0].keys()))
             w.writeheader()
             w.writerows(out_rows)
         print(f"\n[INFO] Saved {out_csv}")
