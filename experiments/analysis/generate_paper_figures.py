@@ -458,6 +458,60 @@ def plot_gait_kinematics():
     print(f"[OK] {out_path}")
 
 
+
+def plot_p2_ablation_stress():
+    """Generate Fig. 11: P2-C modular memory ablation (N=3) and P2-A/B N=5 Sim2Real stress."""
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 3.7), constrained_layout=True)
+
+    # Panel (a): 3-way Modular Memory Ablation at K=1, N=3
+    ax = axes[0]
+    cats = ["FR Lock", "RL Lock", "75% Torque\nLoss", "S1: Delay+\nIMU+Lock", "S2: +0.8 m/s\nPush"]
+    x = np.arange(len(cats))
+    w = 0.26
+    cpg_m = np.array([25.36, 9.28, 100.00, 85.61, 80.40])
+    cpg_s = np.array([33.19, 6.35,   0.00, 10.58, 14.77])
+    mlp_m = np.array([88.41, 74.22, 57.23, 71.06, 71.22])
+    mlp_s = np.array([ 9.61, 25.35, 40.28, 18.81, 18.83])
+    dm2_m = np.array([98.05, 96.81, 99.93, 85.38, 83.50])
+    dm2_s = np.array([ 2.76,  4.51,  0.09, 11.51, 13.99])
+
+    cap = lambda m, s: [np.minimum(s, m), np.minimum(s, 100.0 - m)]
+    ax.bar(x - w, cpg_m, width=w, yerr=cap(cpg_m, cpg_s), capsize=2.5, color="#D62728", alpha=0.80, label="Centralized CPG-RL")
+    ax.bar(x,     mlp_m, width=w, yerr=cap(mlp_m, mlp_s), capsize=2.5, color="#FF7F0E", alpha=0.85, label="DM$^2$-MLP (411k, No Memory)")
+    ax.bar(x + w, dm2_m, width=w, yerr=cap(dm2_m, dm2_s), capsize=2.5, color="#1F77B4", alpha=0.88, label=f"{DM2_LBL} (395k)")
+    ax.text(2.0, 6.0, "57.2%", ha="center", va="center", fontsize=7.2, fontweight="bold", color="#9C3F00",
+            bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="#FF7F0E", alpha=0.96))
+    ax.set_xticks(x); ax.set_xticklabels(cats, fontsize=7.8)
+    ax.set_ylim(0, 128); ax.set_ylabel("Episode Survival Rate (%)")
+    ax.set_title("(a) Parameter-Matched Modular Memory Ablation ($K=1$, $N=3$)")
+    ax.legend(loc="upper center", ncol=3, fontsize=6.5, framealpha=0.95, columnspacing=0.6, handlelength=1.3)
+
+    # Panel (b): N=5 Replication & Sim-to-Real Post-Fault Tracking Error (K=1)
+    ax = axes[1]
+    cats_b = ["FR Lock\n($N=5$)", "S1: 10 ms Delay\n+IMU+Lock ($N=5$)", "S2: +0.8 m/s\nPush ($N=5$)"]
+    xb = np.arange(len(cats_b)); wb = 0.32
+    cpg_mae = np.array([0.245, 0.221, 0.218]); cpg_ms = np.array([0.041, 0.084, 0.080])
+    dm2_mae = np.array([0.112, 0.113, 0.116]); dm2_ms = np.array([0.060, 0.042, 0.041])
+    ax.bar(xb - wb/2, cpg_mae, width=wb, yerr=cpg_ms, capsize=3, color="#D62728", alpha=0.80, label="Centralized CPG-RL")
+    ax.bar(xb + wb/2, dm2_mae, width=wb, yerr=dm2_ms, capsize=3, color="#1F77B4", alpha=0.88, label=DM2_LBL)
+    drops = ["-54.3%\n($p=0.008$)", "-48.9%", "-46.8%"]
+    srs   = ["SR: 80.3% vs 16.1%\n($p=0.025$, $g=+1.59$)", "SR: 77.6% vs 67.7%\nCoT: -18.7%", "SR: 76.5% vs 62.6%\nCoT: -16.6%"]
+    for i in range(len(xb)):
+        ax.text(xb[i] + wb/2, dm2_mae[i] + dm2_ms[i] + 0.008, drops[i], ha="center", va="bottom",
+                fontsize=7.2, fontweight="bold", color="#0B4F8A")
+        ax.text(xb[i], 0.335, srs[i], ha="center", va="bottom", fontsize=6.9,
+                bbox=dict(boxstyle="round,pad=0.2", fc="#F4F8FC", ec="#B8CDE0", alpha=0.94))
+    ax.set_xticks(xb); ax.set_xticklabels(cats_b, fontsize=7.8)
+    ax.set_ylim(0, 0.48); ax.set_ylabel("Post-Fault Velocity MAE (m/s) $\\downarrow$")
+    ax.set_title("(b) Five-Seed Replication & Sim-to-Real Stress ($K=1$)")
+    ax.legend(loc="upper center", ncol=2, fontsize=7.4, framealpha=0.95)
+
+    out_path = os.path.join(OUT_DIR, "fig_p2_ablation_stress.pdf")
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+    print(f"[OK] {out_path}")
+
+
 if __name__ == "__main__":
     if os.path.isdir(os.path.join(ROOT, "logs", "rsl_rl")):
         plot_training_curves()
@@ -466,4 +520,5 @@ if __name__ == "__main__":
     plot_coupling_tradeoff()
     plot_coupling_fault_matrix()
     plot_gait_kinematics()
-    print(f"[DONE] All 6 polished figures saved under {OUT_DIR}")
+    plot_p2_ablation_stress()
+    print(f"[DONE] All 7 polished figures saved under {OUT_DIR}")

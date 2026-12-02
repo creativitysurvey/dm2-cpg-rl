@@ -6,9 +6,9 @@
 import rsl_rl.runners.on_policy_runner as on_policy_runner_module
 
 from isaaclab.utils import configclass
-from isaaclab_rl.rsl_rl import RslRlPpoActorCriticRecurrentCfg
+from isaaclab_rl.rsl_rl import RslRlPpoActorCriticCfg, RslRlPpoActorCriticRecurrentCfg
 
-from modules.dm2_actor_critic import DM2ActorCriticRecurrent
+from modules.dm2_actor_critic import DM2ActorCriticMLP, DM2ActorCriticRecurrent
 
 from .rsl_rl_ppo_cfg import CPGUnitreeA1FlatPPORunnerCfg
 
@@ -36,5 +36,22 @@ class DM2CPGUnitreeA1FlatPPORunnerCfg(
         init_noise_std=1.0,
         actor_hidden_dims=[256, 128],
         critic_hidden_dims=[256, 128],
+        activation="elu",
+    )
+
+on_policy_runner_module.DM2ActorCriticMLP = DM2ActorCriticMLP
+
+
+@configclass
+class DM2MLPCPGUnitreeA1FlatPPORunnerCfg(CPGUnitreeA1FlatPPORunnerCfg):
+    """PPO configuration for memoryless DM2-MLP ablation (parameter-matched to DM2-LSTM)."""
+
+    experiment_name = "dm2_mlp_cpg_unitree_a1_flat"
+
+    policy = RslRlPpoActorCriticCfg(
+        class_name="DM2ActorCriticMLP",
+        init_noise_std=1.0,
+        actor_hidden_dims=[512, 512, 256],
+        critic_hidden_dims=[512, 512, 256],
         activation="elu",
     )

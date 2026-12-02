@@ -592,3 +592,20 @@ for rough_level, central_cfg, dm2_cfg in (
             ),
         },
     )
+
+
+# P2-C: Memoryless DM2-MLP ablation tasks at K=1.
+for _tid, _ecfg in (
+    ("DM2-MLP-CPG-Flat-Unitree-A1-K1-v0", "dm2_cpg_env_cfg:DM2CPGUnitreeA1FlatEnvCfg_K1"),
+    ("DM2-MLP-CPG-Flat-Unitree-A1-K1-Eval-v0", "dm2_cpg_env_cfg:DM2CPGUnitreeA1FlatEnvCfg_EVAL_K1"),
+    ("DM2-MLP-CPG-Rough-Unitree-A1-K1-Eval-Moderate-v0", "dm2_cpg_env_cfg:DM2CPGUnitreeA1RoughEnvCfg_EVAL_Moderate_K1"),
+):
+    gym.register(
+        id=_tid,
+        entry_point=f"{__name__}.dm2_cpg_env:DM2CPGUnitreeA1Env",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": f"{__name__}.{_ecfg}",
+            "rsl_rl_cfg_entry_point": f"{agents.__name__}.dm2_rsl_rl_ppo_cfg:DM2MLPCPGUnitreeA1FlatPPORunnerCfg",
+        },
+    )

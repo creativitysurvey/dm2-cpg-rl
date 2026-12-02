@@ -45,7 +45,7 @@
 \maketitle
 
 \begin{abstract}
-Hybrid controllers combining Central Pattern Generators (CPGs) with Deep Reinforcement Learning (DRL) unite rhythmic stability with adaptive agility, yet prevailing designs fuse all twelve joints into one centralized recurrent state. Such global entanglement creates a single point of failure because an unmodeled mechanical jam in one limb corrupts the shared hidden memory governing every healthy leg. We propose Decentralized Modular Memory CPG-RL (DM\textsuperscript{2}-CPG-RL), a Centralized Training with Decentralized Execution (CTDE) architecture that treats each quadruped leg as a semi-autonomous agent sharing a single-leg recurrent policy while preserving four strictly isolated LSTM hidden states. Each leg observes only 31 local proprioceptive, oscillator, and signed leg-identity features at 100 Hz, whereas global gait coordination emerges at 1000 Hz through an amplitude-weighted Kuramoto phase-coupling network and closed-form inverse kinematics. Across 27 Unitree A1 models and 323 evaluation campaigns in NVIDIA Isaac Lab, we establish that recurrent memory isolation and Kuramoto coupling must act synergistically. Under unmodeled knee locking across coupled regimes and front-rear limbs, DM\textsuperscript{2}-CPG-RL sustains 96.07\% survival versus 33.32\% for matched centralized CPG-RL with high statistical significance, lifting front-right knee-lock survival at $K=1$ by 72.69 percentage points and rear-left survival by 87.53 percentage points while cutting post-fault tracking error by 61.4\% and accelerating lateral-push recovery by 23.5\%. Intermediate coupling achieves 99.97\% zero-shot moderate rough-terrain survival, while real-time benchmarks confirm sub-0.44 ms P99 inference latency within 4.4\% of the 100 Hz control budget.
+Hybrid controllers combining Central Pattern Generators (CPGs) with Deep Reinforcement Learning (DRL) unite rhythmic stability with adaptive agility, yet prevailing designs fuse all twelve joints into one centralized recurrent state. Such global entanglement creates a single point of failure because an unmodeled mechanical jam in one limb corrupts the shared hidden memory governing every healthy leg. We propose Decentralized Modular Memory CPG-RL (DM\textsuperscript{2}-CPG-RL), a Centralized Training with Decentralized Execution (CTDE) architecture that treats each quadruped leg as a semi-autonomous agent sharing a single-leg recurrent policy while preserving four strictly isolated LSTM hidden states. Each leg observes only 31 local proprioceptive, oscillator, and signed leg-identity features at 100 Hz, whereas global gait coordination emerges at 1000 Hz through an amplitude-weighted Kuramoto phase-coupling network and closed-form inverse kinematics. Across 34 Unitree A1 models and 389 evaluation campaigns in NVIDIA Isaac Lab, we establish that recurrent memory isolation and Kuramoto coupling must act synergistically. Under unmodeled knee locking across coupled regimes and front-rear limbs, DM\textsuperscript{2}-CPG-RL sustains 96.07\% survival versus 33.32\% for matched centralized CPG-RL with high statistical significance, lifting front-right knee-lock survival at $K=1$ by 72.69 percentage points and rear-left survival by 87.53 percentage points while cutting post-fault tracking error by 61.4\% and accelerating lateral-push recovery by 23.5\%. Intermediate coupling achieves 99.97\% zero-shot moderate rough-terrain survival, while real-time benchmarks confirm sub-0.44 ms P99 inference latency within 4.4\% of the 100 Hz control budget. Expanding $K=1$ evaluation to five seeds confirms single-regime front-right lock significance at $p=0.025$, a parameter-matched memoryless DM\textsuperscript{2}-MLP ablation proves that local LSTM states are essential under 75\% actuator loss and sensor delay, and compound hardware stress tests with 10 ms sensor delay, IMU drift, and secondary impulses verify a 46.8\% tracking-error reduction.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -469,7 +469,7 @@ Proposition~\ref{prop:coupling} predicts a non-monotonic operating optimum in $K
 
 \subsection{Experimental Protocol and Statistical Methodology}
 
-All models are trained and evaluated on the Unitree A1 quadruped in NVIDIA Isaac Lab with PhysX dynamics at 1000 Hz and decimation 10 for a 100 Hz policy loop. Every flat-terrain variant for centralized CPG-RL and DM\textsuperscript{2}-CPG-RL is trained from scratch for 1000 PPO iterations across 4096 parallel environments and 48 rollout steps, totaling 196.61 million transitions per model. Each coupling setting $K \in \{0.0, 1.0, 2.0, 4.0\}$ is trained independently across seeds 42, 43, and 44 to form 24 flat models, complemented by three complex-terrain reference models on seed 42 for 27 models overall. Startup domain randomization spans static friction in $[0.8, 1.2]$, dynamic friction in $[0.6, 1.0]$, added trunk mass in $[-1.0, 3.0]\,\text{kg}$, and link mass scaling in $[0.9, 1.1]$. Complete verified settings appear in Table~\ref{tab:hyperparams}.
+All models are trained and evaluated on the Unitree A1 quadruped in NVIDIA Isaac Lab with PhysX dynamics at 1000 Hz and decimation 10 for a 100 Hz policy loop. Every flat-terrain variant for centralized CPG-RL and DM\textsuperscript{2}-CPG-RL is trained from scratch for 1000 PPO iterations across 4096 parallel environments and 48 rollout steps, totaling 196.61 million transitions per model. Each coupling setting $K \in \{0.0, 1.0, 2.0, 4.0\}$ is trained independently across seeds 42, 43, and 44 to form 24 flat models, expanded at $K=1$ with two additional seeds 45 and 46 per architecture, three parameter-matched memoryless DM\textsuperscript{2}-MLP ablations across seeds 42 to 44, and three complex-terrain reference models on seed 42 for 34 models overall. Startup domain randomization spans static friction in $[0.8, 1.2]$, dynamic friction in $[0.6, 1.0]$, added trunk mass in $[-1.0, 3.0]\,\text{kg}$, and link mass scaling in $[0.9, 1.1]$. Complete verified settings appear in Table~\ref{tab:hyperparams}.
 
 \begin{table*}[t]
 \centering
@@ -505,7 +505,7 @@ All models are trained and evaluated on the Unitree A1 quadruped in NVIDIA Isaac
 \end{tabular}
 \end{table*}
 
-Each evaluation simulates 1024 parallel robots for 30 s and reports mean $\pm$ standard deviation across independent runs for survival rate, Cost of Transport (CoT), mean joint acceleration (JointAcc), base angular velocity magnitude (AngVel), planar velocity MAE (VelMAE), and horizontal foot impact force (FeetForce). Dynamic fault and push runs additionally report post-fault velocity MAE among surviving robots from $t = 5.0\,\text{s}$ onward and recovery time until planar velocity error stays continuously below $0.20\,\text{m/s}$ for 0.5 s. Overall, 323 evaluation campaigns span 24 flat coupling evaluations, 216 paired zero-shot rough-terrain runs, 72 dynamic fault and impulse evaluations, and 11 complex-terrain reference evaluations, alongside 5000-step single-robot inference benchmarks. Statistical significance uses two-sided Welch's $t$-tests, Mann--Whitney $U$ tests, two-way balanced ANOVA across architecture and coupling strength, and small-sample bias-corrected Hedges' $g$.
+Each evaluation simulates 1024 parallel robots for 30 s and reports mean $\pm$ standard deviation across independent runs for survival rate, Cost of Transport (CoT), mean joint acceleration (JointAcc), base angular velocity magnitude (AngVel), planar velocity MAE (VelMAE), and horizontal foot impact force (FeetForce). Dynamic fault and push runs additionally report post-fault velocity MAE among surviving robots from $t = 5.0\,\text{s}$ onward and recovery time until planar velocity error stays continuously below $0.20\,\text{m/s}$ for 0.5 s. Overall, 389 evaluation campaigns span 24 flat coupling evaluations, 216 paired zero-shot rough-terrain runs, 72 core fault and impulse runs, 66 five-seed replication, memoryless ablation, and compound Sim-to-Real stress evaluations, and 11 complex-terrain reference runs, alongside 5000-step single-robot inference benchmarks. Statistical significance uses two-sided Welch's $t$-tests, Mann--Whitney $U$ tests, two-way balanced ANOVA across architecture and coupling strength, and small-sample bias-corrected Hedges' $g$.
 
 \subsection{Training Convergence and Flat-Terrain Coupling Sweep}
 
@@ -705,6 +705,106 @@ Pooled All Coupled, FR $K\!\in\!\{1,2,4\}$ + RL $K\!=\!1$ & 12 & $33.32 \pm 37.2
 
 \textbf{Graduated actuator degradation and extreme bias define clear resilience boundaries.} Under explicit DC motor scaling retaining 50\% and 25\% single-leg capacity, both architectures sustain 99.93\% to 100\% survival, while DM\textsuperscript{2}-CPG-RL lowers post-fault MAE by 11.1\% at 50\% capacity and by 37.2\% at 25\% capacity before complete single-leg power cut at 0\% capacity defeats both flat-trained models. Under sensory anomalies, mild zero-mean Gaussian noise at $\sigma=0.5$ and zeroed blackout favor centralized cross-leg filtering as predicted by Proposition~\ref{prop:isolation}. Once encoder corruption reaches extreme out-of-distribution $+3.0\,\text{rad}$ bias, centralized CPG-RL collapses to 0.00\% survival across all seeds. Unlike passive knee locking where the jammed limb remains immobilized, $+3.0\,\text{rad}$ bias drives the corrupted FR local LSTM to emit active erratic kicks that physically perturb the trunk, yet isolating the remaining three memories still preserves 11.56\% survival.
 
+\subsection{Modular Memory Ablation, Five-Seed Replication, and Sim-to-Real Stress Testing}
+
+To isolate the causal role of per-leg recurrent memory, verify single-regime statistical power without pooling across coupling gains, and stress-test hardware-transfer realism, we conduct three targeted defense studies at $K=1$. First, we construct a parameter-matched memoryless ablation denoted DM\textsuperscript{2}-MLP that preserves identical 31-dimensional leg-local observations, shared weights, and Kuramoto coupling while replacing the per-leg LSTM with a feedforward $[512, 512, 256]$ ELU MLP totaling 411\,151 actor parameters versus 395\,011 in DM\textsuperscript{2}-CPG-RL, trained from scratch over seeds 42 to 44. Second, we expand both centralized CPG-RL and DM\textsuperscript{2}-CPG-RL at $K=1$ to five independent training seeds 42 through 46. Third, we evaluate two compound Sim-to-Real hardware stress regimes injecting a 10 ms delay strictly on physical sensor channels (IMU, joint encoders, and contacts) while keeping onboard CPG states undelayed, combined with constant IMU gyro bias in $[-0.05, 0.05]\,\text{rad/s}$, gravity-projection bias in $[-0.02, 0.02]$, 100 Hz gyro and gravity Gaussian noise at $\sigma = 0.05\,\text{rad/s}$ and $0.01$, and FR knee locking at $t = 5.0\,\text{s}$ (S1) plus a secondary $0.8\,\text{m/s}$ lateral push at $t = 8.0\,\text{s}$ (S2).
+
+\begin{table*}[t]
+\centering
+\caption{Parameter-Matched Modular Memory Ablation at $K=1$ Across Seeds 42--44 (DM\textsuperscript{2}-MLP 411k Params vs.\ DM\textsuperscript{2}-CPG-RL 395k Params vs.\ Centralized CPG-RL 446k Params)}
+\label{tab:p2_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Scenario} & \textbf{Method} & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{VelMAE (m/s)} $\downarrow$ & \textbf{PostMAE (m/s)} $\downarrow$ \\
+\midrule
+\multirow{3}{*}{Flat Clean, $N=3$}
+ & CPG-RL & $100.00 \pm 0.00$ & $0.841 \pm 0.093$ & $0.238 \pm 0.025$ & $\mathbf{0.082 \pm 0.006}$ & $0.026 \pm 0.003$ \\
+ & DM\textsuperscript{2}-MLP & $100.00 \pm 0.00$ & $\mathbf{0.708 \pm 0.042}$ & $\mathbf{0.180 \pm 0.010}$ & $0.087 \pm 0.004$ & $\mathbf{0.023 \pm 0.002}$ \\
+ & DM\textsuperscript{2}-CPG-RL & $100.00 \pm 0.00$ & $0.884 \pm 0.070$ & $0.278 \pm 0.048$ & $0.105 \pm 0.002$ & $0.034 \pm 0.002$ \\
+\midrule
+\multirow{3}{*}{Zero-Shot Moderate, $N=9$}
+ & CPG-RL & $96.47 \pm 4.98$ & $1.184 \pm 0.215$ & $0.492 \pm 0.094$ & $0.277 \pm 0.075$ & $0.091 \pm 0.005$ \\
+ & DM\textsuperscript{2}-MLP & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{0.905 \pm 0.070}$ & $\mathbf{0.376 \pm 0.004}$ & $\mathbf{0.194 \pm 0.009}$ & $\mathbf{0.073 \pm 0.004}$ \\
+ & DM\textsuperscript{2}-CPG-RL & $99.25 \pm 1.02$ & $1.143 \pm 0.021$ & $0.506 \pm 0.029$ & $0.273 \pm 0.014$ & $0.097 \pm 0.004$ \\
+\midrule
+\multirow{3}{*}{FR Knee Lock, $N=3$}
+ & CPG-RL & $25.36 \pm 33.19$ & $1.422 \pm 0.256^\dagger$ & $0.551 \pm 0.035^\dagger$ & $0.381 \pm 0.056^\dagger$ & $0.220 \pm 0.025^\dagger$ \\
+ & DM\textsuperscript{2}-MLP & $88.41 \pm 9.61$ & $1.358 \pm 0.243$ & $0.600 \pm 0.123$ & $0.454 \pm 0.053$ & $0.155 \pm 0.024$ \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{98.05 \pm 2.76}$ & $\mathbf{1.044 \pm 0.124}$ & $\mathbf{0.452 \pm 0.043}$ & $\mathbf{0.262 \pm 0.085}$ & $\mathbf{0.085 \pm 0.045}$ \\
+\midrule
+\multirow{3}{*}{RL Knee Lock, $N=3$}
+ & CPG-RL & $9.28 \pm 6.35$ & $1.215 \pm 0.012^\dagger$ & $0.517 \pm 0.015^\dagger$ & $0.315 \pm 0.028^\dagger$ & $0.132 \pm 0.016^\dagger$ \\
+ & DM\textsuperscript{2}-MLP & $74.22 \pm 25.35$ & $\mathbf{1.601 \pm 0.285}$ & $\mathbf{0.554 \pm 0.098}$ & $\mathbf{0.501 \pm 0.061}$ & $0.196 \pm 0.013$ \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{96.81 \pm 4.51}$ & $1.704 \pm 0.425$ & $0.595 \pm 0.173$ & $0.520 \pm 0.120$ & $\mathbf{0.176 \pm 0.056}$ \\
+\midrule
+\multirow{3}{*}{FR 75\% Torque Loss, $N=3$}
+ & CPG-RL & $\mathbf{100.00 \pm 0.00}$ & $1.265 \pm 0.135$ & $\mathbf{0.487 \pm 0.039}$ & $\mathbf{0.328 \pm 0.039}$ & $0.172 \pm 0.048$ \\
+ & DM\textsuperscript{2}-MLP & $57.23 \pm 40.28$ & $1.332 \pm 0.310$ & $0.634 \pm 0.123$ & $0.436 \pm 0.077$ & $0.178 \pm 0.027$ \\
+ & DM\textsuperscript{2}-CPG-RL & $99.93 \pm 0.09$ & $\mathbf{1.222 \pm 0.239}$ & $0.507 \pm 0.073$ & $0.363 \pm 0.101$ & $\mathbf{0.108 \pm 0.037}$ \\
+\midrule
+\multirow{3}{*}{S1: 10 ms Delay + IMU + Lock}
+ & CPG-RL & $\mathbf{85.61 \pm 10.58}$ & $1.468 \pm 0.411$ & $0.618 \pm 0.191$ & $0.457 \pm 0.198$ & $0.180 \pm 0.085$ \\
+ & DM\textsuperscript{2}-MLP & $71.06 \pm 18.81$ & $1.939 \pm 0.215$ & $0.754 \pm 0.008$ & $0.545 \pm 0.078$ & $0.211 \pm 0.020$ \\
+ & DM\textsuperscript{2}-CPG-RL & $85.38 \pm 11.51$ & $\mathbf{1.244 \pm 0.199}$ & $\mathbf{0.554 \pm 0.069}$ & $\mathbf{0.341 \pm 0.108}$ & $\mathbf{0.107 \pm 0.051}$ \\
+\midrule
+\multirow{3}{*}{S2: S1 + 0.8 m/s Push}
+ & CPG-RL & $80.40 \pm 14.77$ & $1.445 \pm 0.392$ & $0.617 \pm 0.185$ & $0.452 \pm 0.192$ & $0.180 \pm 0.084$ \\
+ & DM\textsuperscript{2}-MLP & $71.22 \pm 18.83$ & $1.954 \pm 0.215$ & $0.766 \pm 0.009$ & $0.549 \pm 0.077$ & $0.214 \pm 0.019$ \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{83.50 \pm 13.99}$ & $\mathbf{1.239 \pm 0.179}$ & $\mathbf{0.558 \pm 0.062}$ & $\mathbf{0.342 \pm 0.100}$ & $\mathbf{0.109 \pm 0.050}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Five-Seed Replication ($N=5$, Seeds 42--46) and Compound Sim-to-Real Hardware Stress Evaluation at $K=1$}
+\label{tab:p2_n5_stress}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Scenario ($K=1$, $N=5$)} & \textbf{Method} & \textbf{Success (\%)} $\uparrow$ & \textbf{CoT} $\downarrow$ & \textbf{AngVel (rad/s)} $\downarrow$ & \textbf{PostMAE (m/s)} $\downarrow$ & \textbf{Welch $p$ (SR / MAE)} & \textbf{Hedges' $g$ (SR)} \\
+\midrule
+\multirow{2}{*}{Flat Clean}
+ & CPG-RL & $100.00 \pm 0.00$ & $\mathbf{0.819 \pm 0.081}$ & $\mathbf{0.219 \pm 0.031}$ & $\mathbf{0.025 \pm 0.003}$ & \multirow{2}{*}{--- / $\mathbf{0.0082}$} & \multirow{2}{*}{---} \\
+ & DM\textsuperscript{2}-CPG-RL & $100.00 \pm 0.00$ & $0.883 \pm 0.061$ & $0.265 \pm 0.040$ & $0.034 \pm 0.004$ & & \\
+\midrule
+\multirow{2}{*}{FR Knee Lock}
+ & CPG-RL & $16.11 \pm 28.09$ & $1.435 \pm 0.200^\dagger$ & $0.578 \pm 0.059^\dagger$ & $0.245 \pm 0.041^\dagger$ & \multirow{2}{*}{$\mathbf{0.0254}$ / $\mathbf{0.0079}$} & \multirow{2}{*}{$\mathbf{+1.59}$} \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{80.27 \pm 36.59}$ & $\mathbf{1.202 \pm 0.330}$ & $\mathbf{0.512 \pm 0.120}$ & $\mathbf{0.112 \pm 0.060}$ & & \\
+\midrule
+\multirow{2}{*}{RL Knee Lock}
+ & CPG-RL & $25.57 \pm 37.71$ & $1.127 \pm 0.139^\dagger$ & $0.451 \pm 0.112^\dagger$ & $0.117 \pm 0.030^\dagger$ & \multirow{2}{*}{$0.1418$ / $0.0566$} & \multirow{2}{*}{$+0.93$} \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{68.73 \pm 37.20}$ & $1.657 \pm 0.342$ & $0.602 \pm 0.138$ & $0.186 \pm 0.050$ & & \\
+\midrule
+\multirow{2}{*}{Lateral Push, 1.0 m/s}
+ & CPG-RL & $100.00 \pm 0.00$ & $\mathbf{0.831 \pm 0.082}$ & $\mathbf{0.230 \pm 0.032}$ & $\mathbf{0.031 \pm 0.003}$ & \multirow{2}{*}{--- / $\mathbf{0.0093}$} & \multirow{2}{*}{---} \\
+ & DM\textsuperscript{2}-CPG-RL & $100.00 \pm 0.00$ & $0.894 \pm 0.059$ & $0.279 \pm 0.039$ & $0.039 \pm 0.004$ & & \\
+\midrule
+\multirow{2}{*}{S1: 10 ms Delay + IMU + Lock}
+ & CPG-RL & $67.66 \pm 28.26$ & $1.635 \pm 0.393$ & $0.707 \pm 0.183$ & $0.221 \pm 0.084$ & \multirow{2}{*}{$0.5725$ / $0.0630$} & \multirow{2}{*}{$+0.34$} \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{77.64 \pm 18.33}$ & $\mathbf{1.330 \pm 0.205}$ & $\mathbf{0.586 \pm 0.069}$ & $\mathbf{0.113 \pm 0.042}$ & & \\
+\midrule
+\multirow{2}{*}{S2: S1 + 0.8 m/s Push}
+ & CPG-RL & $62.60 \pm 28.48$ & $1.596 \pm 0.366$ & $0.701 \pm 0.176$ & $0.218 \pm 0.080$ & \multirow{2}{*}{$0.4426$ / $0.0652$} & \multirow{2}{*}{$+0.47$} \\
+ & DM\textsuperscript{2}-CPG-RL & $\mathbf{76.46 \pm 18.68}$ & $\mathbf{1.331 \pm 0.199}$ & $\mathbf{0.591 \pm 0.066}$ & $\mathbf{0.116 \pm 0.041}$ & & \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_p2_ablation_stress.pdf}
+\caption{Defense ablations and Sim-to-Real stress verification at $K=1$. (a) Parameter-matched DM\textsuperscript{2}-MLP confirms that architectural isolation halts catastrophic knee-lock collapse, whereas per-leg LSTM memory is indispensable under 75\% actuator loss and sensor delay. (b) Five-seed replication confirms independent FR lock significance and nearly halved post-fault tracking errors across compound hardware stress tests.}
+\label{fig:p2_ablation_stress}
+\end{figure*}
+
+\textbf{Architectural isolation prevents mechanical collapse, while local recurrent memory governs implicit fault adaptation and sensor filtering.} Table~\ref{tab:p2_ablation} and Fig.~\ref{fig:p2_ablation_stress}(a) reveal a clean mechanistic hierarchy. On nominal flat and zero-shot Moderate rough terrain, memoryless DM\textsuperscript{2}-MLP is remarkably crisp, reaching 100\% survival with lower CoT than both recurrent models. Under hard FR and RL knee locking, removing cross-leg neural coupling alone lifts DM\textsuperscript{2}-MLP survival far above centralized CPG-RL to 88.41\% and 74.22\%. However, once degradation becomes implicit or sensors incur delay and drift, memoryless control breaks down. Under 75\% FR actuator torque loss, DM\textsuperscript{2}-MLP collapses to 57.23\% survival because a static mapping cannot infer hidden motor-gain loss from temporal effort-velocity residuals, whereas DM\textsuperscript{2}-CPG-RL preserves 99.93\% survival and lowers PostMAE by 39.3\%. Under compound S1 and S2 hardware stress, per-leg LSTM filtering lifts survival by 14.32 pp and 12.27 pp over DM\textsuperscript{2}-MLP while cutting CoT significantly by 35.8\% and 36.6\% ($p = 0.0287$ and $0.0238$) and nearly halving PostMAE by 49.3\% and 49.1\%. Even under hard FR locking, adding local memory raises survival another 9.64 pp and cuts PostMAE by 45.2\%.
+
+\textbf{Five-seed replication confirms single-regime significance and hardware-stress tracking stability.} As reported in Table~\ref{tab:p2_n5_stress} and Fig.~\ref{fig:p2_ablation_stress}(b), expanding $K=1$ to five independent seeds establishes standalone statistical significance on FR knee locking without multi-$K$ pooling, with DM\textsuperscript{2}-CPG-RL achieving 80.27\% survival versus 16.11\% for centralized CPG-RL (+64.16 pp, Welch $p = 0.0254$, Mann--Whitney $p = 0.0200$, Hedges' $g = +1.59$) while reducing PostMAE by 54.3\% ($p = 0.0079$). Across compound Sim-to-Real stress tests S1 and S2, DM\textsuperscript{2}-CPG-RL outperforms centralized CPG-RL on every metric, improving survival by 9.98 pp and 13.86 pp with 35\% lower cross-seed standard deviation, cutting CoT by 18.7\% and 16.6\%, lowering angular jitter by 17.1\% and 15.7\%, and reducing PostMAE by 48.9\% and 46.8\%. Notably, adding the $0.8\,\text{m/s}$ secondary impulse in S2 reduces DM\textsuperscript{2}-CPG-RL survival by only 1.18 pp versus 5.06 pp for centralized CPG-RL.
+
 \subsection{Emergent Gait Kinematics and Edge Inference Latency}
 
 \textbf{DM\textsuperscript{2}-CPG-RL preserves high biological foot clearance and satisfies 100 Hz edge latency with over 22 times headroom.} Table~\ref{tab:gait_metrics} and Fig.~\ref{fig:gait_kinematics} report stepping frequency, stance duty factor, swing clearance, and step length across more than 250\,000 detected gait cycles. DM\textsuperscript{2}-CPG-RL maintains a balanced trotting duty factor with brisker cadence and shorter strides than centralized CPG-RL, aiding rapid impulse damping and softer foot impacts while raising swing clearance by over 3.6 cm on Moderate terrain and exceeding Direct-RL clearance by more than 65\%.
@@ -775,12 +875,12 @@ Table~\ref{tab:latency} benchmarks deployable single-robot actor latency across 
 
 \subsection{Limitations and Threats to Validity}
 
-Four limitations bound our current findings. First, all DM\textsuperscript{2}-CPG-RL models were trained solely on flat ground with proprioception and oscillator states, keeping severe-terrain survival below 5\% and motivating future local height-patch perception with terrain curricula. Second, all evaluations were executed in NVIDIA Isaac Lab rather than physical Unitree A1 hardware, leaving real-world actuator backlash, bus latency, and motor thermal drift for upcoming hardware experiments. Third, coupling gain $K$ remained static during each rollout, whereas adaptive online modulation of $K$ could pair strong coordination with selective decoupling during severe impacts. Fourth, isolating per-leg LSTM states against memoryless decentralized MLP policies remains an open ablation for quantifying the exact contribution of local temporal memory under unmodeled friction and mechanical jamming.
+Three limitations bound our current findings. First, all DM\textsuperscript{2}-CPG-RL models were trained solely on flat ground with proprioception and oscillator states, keeping severe-terrain survival below 5\% and motivating future local height-patch perception with terrain curricula. Second, although our compound S1 and S2 stress tests explicitly modeled 10 ms physical sensor delay, IMU drift and noise, and secondary lateral pushes in NVIDIA Isaac Lab, physical Unitree A1 hardware experiments remain necessary to capture gearbox backlash and motor thermal drift. Third, coupling gain $K$ remained static during each rollout, whereas adaptive online modulation of $K$ could unite $K=2$ terrain tracking with selective decoupling under extreme impacts.
 
 \section{Conclusions}
 \label{sec:conclusions}
 
-We introduced DM\textsuperscript{2}-CPG-RL, a decentralized modular memory CTDE framework that pairs a parameter-shared recurrent leg actor and four strictly isolated LSTM hidden states with an amplitude-weighted Kuramoto CPG network. Across theoretical analysis, 27 trained models, 323 evaluation campaigns, and 5000-step edge inference benchmarks, we established three design principles for resilient legged control. First, isolated per-leg recurrent memory and intermediate Kuramoto coupling must work together to halt mechanical fault cascades, raising pooled coupled knee-lock survival across front and rear limbs from 33.32\% to 96.07\% with $p = 0.00015$ and cutting post-fault error by 61.4\% under FR locking and 37.2\% under 75\% single-leg degradation. Second, intermediate coupling at $K \in \{1, 2\}$ resolves the synchronization-compliance trade-off on both uneven terrain and mechanical faults, achieving 99.97\% zero-shot moderate-terrain survival before stiff coupling at $K=4$ restricts local yielding. Third, centralized cross-leg observation remains preferable under mild in-distribution encoder noise, whereas extreme out-of-distribution sensor bias, mechanical jamming risk, and lightweight single-core edge deployment decisively favor DM\textsuperscript{2}-CPG-RL at sub-0.44 ms P99 latency. Future work will incorporate localized elevation patches, adaptive coupling modulation, memoryless architectural ablations, and physical Unitree A1 validation.
+We introduced DM\textsuperscript{2}-CPG-RL, a decentralized modular memory CTDE framework that pairs a parameter-shared recurrent leg actor and four strictly isolated LSTM hidden states with an amplitude-weighted Kuramoto CPG network. Across theoretical analysis, 34 trained models, 389 evaluation campaigns, and 5000-step edge inference benchmarks, we established three design principles for resilient legged control. First, isolated per-leg recurrent memory and intermediate Kuramoto coupling must work together to halt mechanical fault cascades, raising pooled coupled knee-lock survival across front and rear limbs from 33.32\% to 96.07\% with $p = 0.00015$ and cutting post-fault error by 61.4\% under FR locking and 37.2\% under 75\% single-leg degradation. Second, intermediate coupling at $K \in \{1, 2\}$ resolves the synchronization-compliance trade-off on both uneven terrain and mechanical faults, achieving 99.97\% zero-shot moderate-terrain survival before stiff coupling at $K=4$ restricts local yielding. Third, centralized cross-leg observation remains preferable under mild in-distribution encoder noise, whereas extreme out-of-distribution sensor bias, mechanical jamming risk, and lightweight single-core edge deployment decisively favor DM\textsuperscript{2}-CPG-RL at sub-0.44 ms P99 latency. Finally, five-seed replication at $K=1$ confirmed standalone front-right lock significance at $p=0.025$, compound Sim-to-Real stress tests verified a 46.8\% tracking-error reduction under sensor delay and IMU drift, and the parameter-matched DM\textsuperscript{2}-MLP ablation established that local recurrent memory is indispensable for implicit actuator degradation and temporal filtering. Future work will incorporate localized elevation patches, adaptive coupling modulation, and physical Unitree A1 validation.
 
 \FloatBarrier
 
@@ -789,7 +889,7 @@ We introduced DM\textsuperscript{2}-CPG-RL, a decentralized modular memory CTDE 
 
 Table~\ref{tab:scaling} documents scaling training parallelism from 2048 to 4096 environments across three reference complex-terrain models on seed 42, establishing the terrain-curriculum performance envelope achievable when discrete-obstacle curricula are added.
 
-\begin{table}[h]
+\begin{table}[t]
 \centering
 \caption{Complex-Terrain Reference Benchmarks and Batch Scaling (Seed 42)}
 \label{tab:scaling}

@@ -233,3 +233,69 @@ class DM2ActorCriticRecurrent(ActorCritic):
             self.memory_a.hidden_states,
             self.memory_c.hidden_states,
         )
+
+
+class DM2ActorCriticMLP(ActorCritic):
+    """Parameter-matched memoryless per-leg MLP actor with centralized MLP critic (P2-C ablation)."""
+
+    is_recurrent = False
+
+    def __init__(
+        self,
+        num_actor_obs: int,
+        num_critic_obs: int,
+        num_actions: int,
+        actor_hidden_dims: list[int] = [512, 512, 256],
+        critic_hidden_dims: list[int] = [512, 512, 256],
+        activation: str = "elu",
+        init_noise_std: float = 1.0,
+        noise_std_type: str = "scalar",
+        num_legs: int = 4,
+        local_obs_dim: int = 31,
+        local_action_dim: int = 3,
+        **kwargs,
+    ):
+        nn.Module.__init__(self)
+        if kwargs:
+            print(f"DM2ActorCriticMLP ignoring extra args: {list(kwargs.keys())}")
+        if num_actor_obs != num_legs * local_obs_dim:
+            raise ValueError(f"Expected num_actor_obs={num_legs * local_obs_dim}, got {num_actor_obs}.")
+        if num_actions != num_legs * local_action_dim:
+            raise ValueError(f"Expected num_actions={num_legs * local_action_dim}, got {num_actions}.")
+
+        self.num_legs = num_legs
+        self.local_obs_dim = local_obs_dim
+        self.local_action_dim = local_action_dim
+        self.actor = _build_mlp(local_obs_dim, actor_hidden_dims, local_action_dim, activation)
+        self.critic = _build_mlp(num_critic_obs, critic_hidden_dims, 1, activation)
+        self.noise_std_type = noise_std_type
+        if noise_std_type == "scalar":
+            self.std = nn.Parameter(init_noise_std * torch.ones(num_actions))
+        elif noise_std_type == "log":
+            self.log_std = nn.Parameter(torch.log(init_noise_std * torch.ones(num_actions)))
+        else:
+            raise ValueError(f"Unknown noise_std_type: {noise_std_type}.")
+        self.distribution = None
+        Normal.set_default_validate_args(False)
+        n_actor_params = sum(p.numel() for p in self.actor.parameters()) + num_actions
+        print(f"DM2-MLP shared leg actor ({n_actor_params} params): {self.actor}")
+
+    def _compute_action_mean(self, observations: torch.Tensor) -> torch.Tensor:
+        local_obs = observations.reshape(*observations.shape[:-1], self.num_legs, self.local_obs_dim)
+        local_means = self.actor(local_obs)
+        return torch.cat((local_means[..., 0], local_means[..., 1], local_means[..., 2]), dim=-1)
+
+    def update_distribution(self, observations: torch.Tensor):
+        mean = self._compute_action_mean(observations)
+        std = self.std.expand_as(mean) if self.noise_std_type == "scalar" else torch.exp(self.log_std).expand_as(mean)
+        self.distribution = Normal(mean, std)
+
+    def act(self, observations: torch.Tensor, **kwargs) -> torch.Tensor:
+        self.update_distribution(observations)
+        return self.distribution.sample()
+
+    def act_inference(self, observations: torch.Tensor) -> torch.Tensor:
+        return self._compute_action_mean(observations)
+
+    def evaluate(self, critic_observations: torch.Tensor, **kwargs) -> torch.Tensor:
+        return self.critic(critic_observations)

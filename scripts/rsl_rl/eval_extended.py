@@ -22,6 +22,11 @@ parser.add_argument("--bias_val", type=float, default=3.0)
 parser.add_argument("--torque_scale", type=float, default=0.5)
 parser.add_argument("--push_vel", type=float, default=1.0)
 parser.add_argument("--fault_seed", type=int, default=2026)
+parser.add_argument("--obs_delay", type=int, default=0, help="Observation/bus delay in 100Hz steps (1 = 10ms).")
+parser.add_argument("--imu_bias", type=float, default=0.0, help="Constant bias on trunk IMU ang_vel & gravity.")
+parser.add_argument("--imu_noise", type=float, default=0.0, help="Gaussian noise std on trunk IMU channels.")
+parser.add_argument("--second_push_step", type=int, default=-1, help="Optional secondary lateral push step.")
+parser.add_argument("--second_push_vel", type=float, default=0.8, help="Secondary lateral push velocity (m/s).")
 
 cli_args.add_rsl_rl_args(parser)
 AppLauncher.add_app_launcher_args(parser)
@@ -141,6 +146,22 @@ def main():
     leg_enc_idx, leg_blackout_idx = _get_leg_obs_indices(obs.shape[-1], leg_tag)
     noise_gen = torch.Generator(device=obs.device)
     noise_gen.manual_seed(args_cli.fault_seed)
+    from collections import deque
+    from modules.dm2 import LOCAL_SOURCE_INDICES
+    obs_queue = deque(maxlen=max(1, args_cli.obs_delay + 1))
+    if obs.shape[-1] == 80:
+        sensor_idx = list(range(34))  # IMU(0:6) + joint_pos(6:18) + joint_vel(18:30) + contacts(30:34)
+        gyro_idx, grav_idx = [0, 1, 2], [3, 4, 5]
+    else:
+        sensor_idx = [leg * 31 + pos for leg in range(4) for pos, gidx in enumerate(LOCAL_SOURCE_INDICES[leg]) if gidx < 34]
+        gyro_idx = [leg * 31 + pos for leg in range(4) for pos, gidx in enumerate(LOCAL_SOURCE_INDICES[leg]) if gidx in (0, 1, 2)]
+        grav_idx = [leg * 31 + pos for leg in range(4) for pos, gidx in enumerate(LOCAL_SOURCE_INDICES[leg]) if gidx in (3, 4, 5)]
+    gyro_bias_vec = grav_bias_vec = None
+    if args_cli.imu_bias > 0.0:
+        bg = (torch.rand((obs.shape[0], 3), generator=noise_gen, device=obs.device, dtype=obs.dtype) * 2.0 - 1.0) * args_cli.imu_bias
+        br = (torch.rand((obs.shape[0], 3), generator=noise_gen, device=obs.device, dtype=obs.dtype) * 2.0 - 1.0) * (args_cli.imu_bias * 0.4)
+        gyro_bias_vec = bg if obs.shape[-1] == 80 else bg.repeat(1, 4)
+        grav_bias_vec = br if obs.shape[-1] == 80 else br.repeat(1, 4)
     done_once = torch.zeros(env_cfg.scene.num_envs, dtype=torch.bool, device=args_cli.device)
     step = 0
 
@@ -160,8 +181,31 @@ def main():
                     dv_w = _quat_rotate_wxyz(robot.data.root_quat_w, dv_b)
                     robot.write_root_velocity_to_sim(torch.cat((rv[:, 0:3] + dv_w, rv[:, 3:]), dim=-1))
 
+        if args_cli.second_push_step > 0 and step == args_cli.second_push_step:
+            print(f'[INFO] Triggering secondary lateral push {args_cli.second_push_vel} m/s at step {step}')
+            with torch.inference_mode():
+                rv = robot.data.root_vel_w
+                dv_b = torch.zeros((env_cfg.scene.num_envs, 3), device=rv.device, dtype=rv.dtype)
+                dv_b[:, 1] = args_cli.second_push_vel
+                dv_w = _quat_rotate_wxyz(robot.data.root_quat_w, dv_b)
+                robot.write_root_velocity_to_sim(torch.cat((rv[:, 0:3] + dv_w, rv[:, 3:]), dim=-1))
+
         with torch.inference_mode():
-            obs_in = obs
+            obs_cur = obs.clone() if (args_cli.imu_bias > 0.0 or args_cli.imu_noise > 0.0 or args_cli.obs_delay > 0) else obs
+            if gyro_bias_vec is not None:
+                obs_cur[:, gyro_idx] += gyro_bias_vec
+                obs_cur[:, grav_idx] += grav_bias_vec
+            if args_cli.imu_noise > 0.0:
+                ng = torch.randn((obs.shape[0], 3), generator=noise_gen, device=obs.device, dtype=obs.dtype) * args_cli.imu_noise
+                nr = torch.randn((obs.shape[0], 3), generator=noise_gen, device=obs.device, dtype=obs.dtype) * (args_cli.imu_noise * 0.2)
+                obs_cur[:, gyro_idx] += ng if obs.shape[-1] == 80 else ng.repeat(1, 4)
+                obs_cur[:, grav_idx] += nr if obs.shape[-1] == 80 else nr.repeat(1, 4)
+            obs_queue.append(obs_cur[:, sensor_idx].clone())
+            if args_cli.obs_delay > 0:
+                obs_in = obs_cur.clone()
+                obs_in[:, sensor_idx] = obs_queue[0]
+            else:
+                obs_in = obs_cur
             if step >= args_cli.fault_step:
                 if args_cli.fault_mode == "sensor_noise":
                     obs_in = obs.clone()

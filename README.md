@@ -19,7 +19,7 @@ dm2-cpg-rl/
 │   ├── pipelines/             # Parameterized evaluation pipelines
 │   └── analysis/              # Aggregation and publication figure scripts
 ├── results/
-│   ├── tables/                # Aggregated CSVs for all 323 evaluation campaigns
+│   ├── tables/                # Aggregated CSVs for all 389 evaluation campaigns
 │   └── CHECKSUMS.sha256       # SHA-256 artifact integrity manifest
 └── paper/                     # Self-contained LaTeX manuscript, BibTeX, figures, and Makefile
 ```
@@ -76,3 +76,9 @@ for SEED in 42 43 44; do
   done
 done
 ```
+
+## P2 Defense Artifacts (Memory Ablation, Five-Seed Replication & Sim-to-Real Stress)
+
+- `modules/dm2_actor_critic.py`: Adds parameter-matched memoryless `DM2ActorCriticMLP` (411,151 actor params).
+- `experiments/pipelines/run_p2a_sim2real_stress.sh` & `run_p2bc_relay.sh`: Reproduces 10 ms physical-sensor delay + IMU drift/noise stress tests, $K=1$ five-seed replication (seeds 42--46), and `DM2-MLP` ablation.
+- `experiments/analysis/summarize_p2.py` -> `results/tables/p2_defense_summary.csv` & `paper/figures/fig_p2_ablation_stress.pdf`.
